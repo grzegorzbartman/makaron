@@ -2,7 +2,7 @@
 
 #------------------------------------------------------------------------------
 # macOS Settings Configuration Script
-# Configures comprehensive macOS settings for optimal use with AeroSpace
+# Configures macOS settings for Makaron.app on native macOS Spaces
 #------------------------------------------------------------------------------
 
 MAKARON_PATH="${MAKARON_PATH:-$HOME/.local/share/makaron}"
@@ -28,8 +28,7 @@ snapshot_defaults() {
         printf '%s|%s|%s|%s|%s\n' "$domain" "$key" "$flag" "${type:-none}" "$val" >> "$f"
     done
 
-    # Full Dock export - persistent-apps is wiped with -array and only a
-    # domain import can bring the user's pinned apps back.
+    # Full Dock export: a domain import brings every Dock setting back, pinned apps included.
     if [ ! -f "$MAKARON_DEFAULTS_SNAPSHOT_DIR/com.apple.dock.plist" ]; then
         defaults export com.apple.dock "$MAKARON_DEFAULTS_SNAPSHOT_DIR/com.apple.dock.plist" 2>/dev/null || true
     fi
@@ -135,34 +134,18 @@ configure_dock() {
     defaults write com.apple.dock springboard-show-duration -int 0
     defaults write com.apple.dock springboard-hide-duration -int 0
     defaults write com.apple.dock springboard-page-duration -int 0
-    defaults write com.apple.dock persistent-apps -array
+    # Desktops keep their order, so ⌥1-⌥0 always reach the same one
     defaults write com.apple.dock mru-spaces -bool false
-    # Enable Mission Control grouping by application (AeroSpace fix)
-    defaults write com.apple.dock expose-group-apps -bool true
+    # Each display has its own desktops, which the tiler expects (takes effect after logout)
+    defaults write com.apple.spaces spans-displays -bool false
     echo "Dock preferences configured"
 }
 
-# Menu bar autohide
+# The menu bar shows on the desktop: the Makaron item (desktop number, tiling, panel) lives there
 configure_menubar() {
-    echo "Configuring menu bar to autohide..."
-    local ui_helpers="$MAKARON_PATH/bin/makaron-ui-helpers"
-
-    if [ -f "$ui_helpers" ]; then
-        # Same path as the mode switchers: makaron-menubar, System Settings UI as fallback.
-        source "$ui_helpers"
-        if _set_menubar_autohide "Always"; then
-            echo "Menu bar autohide configured"
-            return
-        fi
-    fi
-
-    if defaults write NSGlobalDomain _HIHideMenuBar -bool true 2>/dev/null; then
-        echo "Menu bar autohide preference updated"
-        echo "Note: macOS Sequoia may ignore this until changed via System Settings UI"
-    else
-        echo "⚠️  Could not enable menu bar autohide automatically."
-        echo "   Please enable it in System Settings > Control Center > Menu Bar > Automatically hide and show the menu bar > Always"
-    fi
+    echo "Configuring the menu bar..."
+    # shellcheck source=bin/makaron-ui-helpers
+    source "$MAKARON_PATH/bin/makaron-ui-helpers" && _set_menubar_autohide "In Full Screen Only" && echo "Menu bar visible on the desktop"
 }
 
 # Accessibility - Reduce transparency
@@ -203,7 +186,7 @@ restart_applications() {
 # Main
 #------------------------------------------------------------------------------
 
-echo "Configuring macOS settings for optimal use with AeroSpace..."
+echo "Configuring macOS settings for Makaron..."
 
 snapshot_defaults
 configure_keyboard

@@ -5,293 +5,196 @@
   </picture>
 </p>
 
-<h1 align="center">Focused macOS Work Environment</h1>
+<h1 align="center">Focused macOS work environment</h1>
 
 <p align="center">
-A keyboard-driven macOS setup for focused work: AeroSpace tiling windows, a minimal SketchyBar status bar,<br>
-the Ghostty terminal, and AI assistants installed in one step - with the Dock and menu bar hidden<br>
-so your screen holds only what you are working on.
+A keyboard-driven macOS setup: native macOS desktops with tiling where you want it,<br>
+one keyboard panel for every window and action, the Ghostty terminal, and developer tools.
 </p>
 
-> **Why "Makaron"?** The name comes from the Polish word for "pasta", which sounds similar to "Mac" at the beginning - a playful nod to macOS while keeping a Polish identity.
+> **Why "Makaron"?** The name is the Polish word for "pasta", and it starts like "Mac".
 
-![Makaron desktop with AeroSpace tiling, window gaps, and the translucent SketchyBar](docs/images/makaron-desktop.png)
-
-> [!NOTE]
-> Makaron is an opinionated setup, but you don't need to fork it. Install it, follow the stable release channel, and customize it through override files in `~/.config/makaron/` that survive every update - see [Customizing Makaron](#customizing-makaron).
+![The Makaron panel: windows grouped by desktop on the left, desktops and system numbers on the right, key hints at the bottom](docs/images/makaron-panel.png)
 
 > [!TIP]
-> No shortcuts to memorize: press `alt-shift-/` (that is: `?`) anytime to open the shortcut overlay - a floating panel listing every binding, generated live from your config. See [Keyboard Shortcuts](#keyboard-shortcuts).
+> Press `⌥Space` anywhere. The Makaron panel lists every window on every desktop, the actions, and your system numbers. Type to find a window, press `↩` to go there, and press `?` for all shortcuts.
 
-## Perfect For
+## Who it is for
 
-- **Keyboard-driven workers** - Switch, tile, and resize windows without touching the mouse
-- **Deep-work setups** - Hidden Dock, hidden menu bar, one compact status bar
-- **Terminal users** - Ghostty plus fast CLI tools (fzf, btop, lazygit)
-- **Developers** - Optional group with containers and language tooling
+- Keyboard-driven workers who switch desktops, find windows, and tile them without the mouse.
+- People who want macOS desktops without an extra bar. Makaron adds one small menu bar item.
+- Terminal users. Ghostty comes with fzf, btop, and lazygit.
+- Developers. An optional group installs containers and language tooling.
 
 ## Requirements
 
-- macOS
-- Internet connection
-- Admin access for Homebrew packages and system settings
+- macOS 27 or later on Apple Silicon. Makaron.app does not build on older systems or Intel Macs.
+- Command Line Tools for Xcode: `xcode-select --install`.
+- An internet connection and admin access for Homebrew and system settings.
 
-## Quick Installation
+## Install
 
 ```bash
 curl -sL https://raw.githubusercontent.com/grzegorzbartman/makaron/main/install.sh | bash
 ```
 
-After installation, reload your shell or open a new terminal.
-
-## What Gets Installed
-
-### UI & Window Management
-- **AeroSpace** - Modern tiling window manager
-- **SketchyBar** - Custom top status bar with a translucent, macOS-native look; the disk indicator stays hidden until usage crosses its alert threshold
-- **Nerd Fonts** - Icon-capable fonts for the status bar and terminal
-
-### Productivity Tools
-- **Ghostty** - Fast, modern terminal emulator (configuration stays user-managed)
-- **btop** - System resource monitor
-- **Upsun CLI** - Upsun command-line tool
-
-### Development Tools (optional)
-- **Docker Desktop** - Container platform
-- **DDEV** - Local PHP development environment
-- **Composer** - PHP dependency manager
-- **LazyDocker** - Terminal UI for Docker
-- **LazyGit** - Terminal UI for Git
-- **Node.js** - JavaScript runtime
-- **pipx** - Python application installer
-
-### System Configuration
-- **macOS Settings** - System preferences tuned for tiling and distraction-free work
-- **Migration System** - Safe, incremental configuration updates
-- **User Config** - Personal settings in `~/.config/makaron/makaron.conf`
-
-## Manual Installation
+Then open a new terminal and start Makaron:
 
 ```bash
-cd ~/projects
-git clone https://github.com/grzegorzbartman/makaron.git
-cd makaron
-./install.sh
+makaron-ui-full
 ```
 
-## Updates
+macOS asks two questions the first time:
 
-To update your installation to the latest version:
+1. Whether `codesign` may use the "makaron local signing" key. Choose **Always Allow**, so updates keep the permission.
+2. For **Privacy & Security → Device Control and Data Access** (Accessibility). Turn on **Makaron**.
+
+## What gets installed
+
+### Makaron.app
+
+The installer builds Makaron.app from the source in `app/` on your Mac, signs it with a local certificate, and starts it with a LaunchAgent. It uses the desktops that macOS already has in Mission Control. It needs only the Accessibility permission.
+
+- **Menu bar item.** Shows the current desktop's name, or its number, and whether the desktop tiles. It can also show CPU, memory, and storage.
+- **Makaron panel.** Opens with `⌥Space` or a click on the menu bar item. See [The Makaron panel](#the-makaron-panel).
+- **Desktop names.** Press `⌘R` in the panel to name a desktop, for example "Development" or "Komunikacja". The name stays with the desktop when you reorder desktops in Mission Control.
+- **Tiling per desktop.** Press `⌥⇧T` to tile the current desktop as dwindle or accordion, like Hyprland and AeroSpace do.
+- **Move & Zoom.** Halves, thirds, and quarters for the focused window, like Moom, on desktops without tiling.
+- **⌘⇥ window switcher.** One row per window, from every desktop.
+- **Desktop keys.** `⌥1` to `⌥0` switch desktops. `⌥⇧1` to `⌥⇧0` move the focused window.
+
+### Productivity tools
+
+- **Ghostty.** A fast terminal. Makaron does not manage its configuration. `⌥↩` opens a new window on the current desktop.
+- **btop.** A system resource monitor.
+- **Upsun CLI.** The Upsun command-line tool.
+
+### Development tools (optional)
+
+Docker Desktop, DDEV, Composer, LazyDocker, LazyGit, Node.js, and pipx.
+
+### System settings
+
+- The Dock hides automatically and animates fast. Press `⌥Space` and choose **Show the Dock** to keep it visible.
+- Desktops keep their order, so `⌥1` always goes to the same desktop.
+- Each display has its own desktops.
+- Your settings live in `~/.config/makaron/makaron.conf`. Migrations update existing installs safely.
+
+## The Makaron panel
+
+Press `⌥Space`, or click the menu bar item. The panel opens in the middle of the screen. Your app keeps its focused window, so Move & Zoom actions from the panel act on that window. With an empty search, `↩` goes back to the window you used before, like a quick `⌘⇥`.
+
+| Keys | What happens |
+|---|---|
+| Type | Search windows, apps, desktops, and actions. Accents do not matter, and letters in order match. |
+| `↑` `↓`, `⌃N` `⌃P`, `⌃J` `⌃K` | Select a row |
+| `↩` | Focus the window, or run the action |
+| `⌘↩` | Bring the selected window to this desktop |
+| `⌘1` to `⌘0` | Switch to a desktop |
+| `⌘⇧1` to `⌘⇧0` | Move the selected window to a desktop |
+| `⌘W` | Close the window |
+| `⌘M` | Minimize the window, or restore it |
+| `⌘Q` | Quit the window's app |
+| `⌘T` | Turn tiling on or off for this desktop |
+| `⌘R` | Name the desktop of the selected window, or this desktop. An empty name shows the number again. |
+| `⌘N` | Add a desktop |
+| `⇥` | Switch between Windows, Settings, and Keys |
+| `⌘,` | Settings |
+| `?` | All shortcuts |
+| `esc` | Clear the search, go back, or close |
+
+**Settings** (`⌘,`) turn the numbers in the menu bar on or off, set the ⌘⇥ options, show or hide the Dock, turn tiling on for this desktop, and name each desktop. Tiling and Move & Zoom always use the space that the Dock leaves free.
+
+## Keyboard shortcuts
+
+`⌥⇧/` opens the full list in the panel. The app builds the list from the same tables that it registers.
+
+| Keys | What happens |
+|---|---|
+| `⌥Space` | Open the Makaron panel |
+| `⌥1` to `⌥0` | Switch to desktop 1 to 10 |
+| `⌥⇧1` to `⌥⇧0` | Move the focused window to desktop 1 to 10 |
+| `⌥←` `⌥→` | Switch to the previous or next desktop |
+| ``⌥` `` | Go back to the last desktop |
+| `⌘⌥←` `⌘⌥→` | Move the focused window to the previous or next desktop |
+| `⌥⇧T` | Turn tiling on or off for this desktop |
+| `⌥↩` | Open a new terminal window |
+| `⌘⇥` | Switch windows across all desktops |
+| `⌃⌥` with an arrow or a letter | Move & Zoom on desktops without tiling. Focus the neighbor window on tiled desktops. |
+
+Makaron never binds `⌥` with a, c, e, l, n, o, s, x, or z, because these keys type Polish letters. The Switch to Desktop shortcuts exist for desktops 1 to 10 only.
+
+## Update
 
 ```bash
 makaron-update
 ```
 
-This command will:
-- Pull the latest changes from GitHub
-- Run any pending migrations
-- Reload configurations for the current UI mode
+The command fetches the latest release, or `main` on the edge channel. It runs pending migrations, rebuilds Makaron.app when its source changed, and restarts it. The menu bar item shows an arrow when an update is available.
 
-## Usage
+Updating from a version with AeroSpace and SketchyBar runs a migration. The migration stops both apps, removes their Makaron configuration, and starts Makaron.app. Their Homebrew packages stay installed.
 
-### Available Commands
+## Commands
 
-- **`makaron-update`** - Update to the latest release (`stable` channel, default) or latest `main` (`--edge`); `--stable`/`--edge` persist the choice
-- **`makaron-version`** - Show installed version and update channel
-- **`makaron-reload-aerospace-sketchybar`** - Reload AeroSpace + SketchyBar and re-apply layout
-- **`makaron-reinstall`** - Complete reinstall from scratch
-- **`makaron-migrate`** - Run pending migrations
-- **`makaron-doctor`** - Concise health check with optional safe repairs (`--fix`, `--json`)
-- **`makaron-ui-full`** - Start full UI (AeroSpace + SketchyBar, hidden Dock/menu bar)
-- **`makaron-ui-stop`** - Stop UI components
-- **`makaron-gaps <0-40>`** - Set persistent AeroSpace window gaps (for the active layout profile)
-- **`makaron-gaps-zero`** - Set window gaps to zero
-- **`makaron-gaps-toggle`** - Toggle gaps between zero and the last non-zero value (`alt-shift-g`)
-- **`makaron-layout [auto|desktop|laptop]`** - Show or set the layout profile (see [Small screens](#small-screens))
-- **`makaron-macos-config-reload`** - Apply macOS settings
-
-### UI Modes
-
-| Command | Components | Dock | Menu Bar | Layout |
-|---|---|---|---|---|
-| `makaron-ui-full` | AeroSpace + SketchyBar | Hidden | Hidden | configured gaps |
-| `makaron-ui-stop` | Nothing | Visible | Visible | UI state not applied |
-
-The default layout uses a `12px` gap. If the configured gap is `g`, a screen without a notch reserves `40 + g` pixels above windows for SketchyBar, while a notched built-in display uses `g`; external monitors always use `40 + g`. For example:
-
-```bash
-makaron-gaps 12
-```
-
-### Small screens
-
-On a 13-inch MacBook Air, a 14-inch Pro at default scaling, or a MacBook Neo, side-by-side tiles get cramped and 12px gaps waste real estate. Makaron handles this with a **layout profile**:
-
-| Profile | Gaps | Bar height | Accordion padding | When |
-|---|---|---|---|---|
-| `desktop` | `AEROSPACE_GAP_SIZE` (12) | `SKETCHYBAR_HEIGHT` (40) | `AEROSPACE_ACCORDION_PADDING` (30) | external monitor connected, or a wide built-in display |
-| `laptop` | `AEROSPACE_GAP_SIZE_LAPTOP` (6) | `SKETCHYBAR_HEIGHT_LAPTOP` (auto = notch height) | `AEROSPACE_ACCORDION_PADDING_LAPTOP` (12) | built-in display is the only screen and is narrower than 1600 pt |
-
-`MAKARON_LAYOUT_PROFILE=auto` (default) picks the profile from the built-in display's size in points, not the model name, so Air 13 (1470 pt), Pro 14 (1512 pt) and Neo (1408 pt) get `laptop`, while "More Space" scaling, Air 15 and Pro 16 stay on `desktop`. Docking a monitor switches back to `desktop` on the fly. The laptop bar drops the floating look: it runs flat from edge to edge, flush with the top, and at 32 px fills the notch strip exactly, so windows lose no vertical space to it.
-
-```bash
-makaron-layout            # show the active profile and why
-makaron-layout laptop     # force it (also: desktop, auto)
-makaron-gaps 6            # sets the gap of the active profile
-```
-
-The laptop profile also caps side-by-side tiles: with `AEROSPACE_LAPTOP_MAX_TILES=2` (default) a third tiled window flips the workspace to the accordion layout, a stack where only the active window is visible and the others peek out by 12 px. Close a window and the workspace returns to tiles. Press `alt-slash` to tile by hand and Makaron leaves that workspace alone until it drops back under the limit. Set `0` to turn the guard off.
-
-Workflow tips that work well on one small screen:
-- Keep one app per workspace (`alt-1..0`) and treat workspaces as virtual monitors; tile only when two windows really belong side by side.
-- `alt-m` makes the focused window fill the screen edge to edge (no outer gaps) and restores the tiling on the second press.
-- `alt-shift-g` toggles gaps on and off without touching the config.
-- `alt-comma` switches the workspace to the accordion layout (windows stacked almost full-width); `alt-slash` switches back.
-
-### Manual Commands
-
-- **Reload config**: `makaron-reload-aerospace-sketchybar`
-- **macOS settings**: `makaron-macos-config-reload`
+| Command | What it does |
+|---|---|
+| `makaron` | Controls the running app, for example `makaron desktop 3`, `makaron tile on`, `makaron frame left-half`, `makaron name-desktop 2 Development`, `makaron list`, and `makaron help` |
+| `makaron-ui-full` | Starts Makaron.app |
+| `makaron-ui-stop` | Stops Makaron.app and gives the system ⌘⇥ back |
+| `makaron-update` | Updates Makaron. `--stable` and `--edge` choose the channel. |
+| `makaron-version` | Prints the installed version and channel |
+| `makaron-doctor` | Checks the install. `--fix` repairs safe issues, and `--json` prints JSON. |
+| `makaron-reinstall` | Reinstalls from scratch |
+| `makaron-uninstall` | Removes Makaron |
+| `makaron-migrate` | Runs pending migrations |
+| `makaron-select-packages` | Chooses optional packages again |
+| `makaron-macos-config-reload` | Applies the macOS settings again |
 
 ## Troubleshooting
 
-If you encounter issues with your installation:
+Run `makaron-doctor` first, then `makaron-doctor --fix`.
 
-- **Quick health check**: `makaron-doctor`
-- **Safe automatic repairs**: `makaron-doctor --fix`
-- **Complete reinstall**: `makaron-reinstall`
-- **Manual migration**: `makaron-migrate`
-
-### Common Issues After Fresh Installation
-
-**Problem: Commands `makaron-*` are not available in terminal**
-
-After installation, reload your shell:
+If clicks and keys do nothing, the Accessibility permission is missing or belongs to an older build. Reset it and start Makaron again:
 
 ```bash
-source ~/.zshrc
+tccutil reset Accessibility io.github.grzegorzbartman.makaron
 ```
-
-Or restart your terminal completely. If commands still do not work:
-
-```bash
-echo $PATH | grep makaron
-echo 'export PATH="$HOME/.local/share/makaron/bin:$PATH"' >> ~/.zshrc
-source ~/.zshrc
-```
-
-**Problem: Top bar or menu bar settings are wrong**
-
-Makaron switches the menu bar through UI mode helpers:
 
 ```bash
 makaron-ui-full
-makaron-reload-aerospace-sketchybar
 ```
 
-If macOS blocks the menu bar UI automation, open **System Settings > Control Center > Menu Bar** and set it manually.
-
-**Problem: AeroSpace workspaces are not highlighted correctly**
-
-Reload AeroSpace and SketchyBar:
+If the system ⌘⇥ stops working after a crash, give it back:
 
 ```bash
-aerospace reload-config
-makaron-reload-aerospace-sketchybar
+makaron restore
 ```
 
-**Problem: Wrong workspaces after monitor changes**
+If the commands are missing, run `source ~/.zshrc`. If they are still missing, add `$HOME/.local/share/makaron/bin` to `PATH`.
 
-```bash
-sketchybar --reload
-makaron-reload-aerospace-sketchybar
-```
-
-## Keyboard Shortcuts
-
-Keyboard shortcuts are configured in `configs/aerospace/.aerospace.toml`.
-
-Press `alt-shift-/` (that is: `?`) anytime to open the shortcut overlay - a floating glass panel listing every binding, generated live from your config so it always matches what is actually bound, including your own overrides. Close it with the close button, `esc`, or by pressing the shortcut again. You can also open it by clicking the M mark in the bar (right click opens the Makaron menu).
-
-Highlights:
-- `alt-1..0`, `alt-q/w` - Switch workspaces
-- `alt-shift-1..0` - Move window to workspace
-- `alt-enter` - New terminal window
-- `alt-comma` / `alt-slash` - Accordion / tiled layout
-- `alt-m` - Fullscreen (monocle, no outer gaps)
-- `alt-shift-g` - Toggle window gaps on / off
-
-## Modular Installation
-
-The installation is modular. Core install flow:
-
-```text
-install/
-├── all.sh              # Main orchestrator
-├── mandatory.sh        # Core requirements
-├── packages.sh         # Optional package selector
-├── brew.sh             # Homebrew setup
-├── desktop/            # AeroSpace, SketchyBar, fonts
-├── terminal/           # Ghostty and terminal helpers
-├── development/        # Languages, frameworks, dev tools
-└── macos_settings.sh
-```
+If tiling ignores a second display, turn on **Desktop & Dock → Displays have separate Spaces** and log out.
 
 ## Files
 
-- `configs/aerospace/.aerospace.toml` - AeroSpace config
-- `configs/sketchybar/colors.sh` - SketchyBar color palette
-- `configs/sketchybar/sketchybarrc` - SketchyBar status bar config
-- `configs/sketchybar/plugins/` - SketchyBar plugin scripts
-- `install/` - Modular installation scripts
-- `migrations/` - Database-style migrations for configuration updates
-- `templates/makaron.conf.default` - Default user configuration template
-- `bin/` - Executable scripts
-
-## Migration System
-
-Makaron includes a migration system similar to database migrations. This allows safe, incremental updates to your configuration.
-
-### How It Works
-
-- Migrations are timestamped shell scripts in `migrations/`
-- Each migration runs only once per installation
-- State is tracked in `~/.local/state/makaron/migrations/`
-- Migrations run automatically during `makaron-update`
-
-## Customizing Makaron
-
-Your overrides live in `~/.config/makaron/` and survive every update. Example templates (`*.example`) are seeded there on install - rename one to activate it, then apply with:
-
-```bash
-makaron-reload-aerospace-sketchybar
-```
-
-| File | What it overrides |
+| Path | Contents |
 |---|---|
-| `aerospace.user.toml` | Keybindings, app-to-workspace routing, float rules, any AeroSpace option |
-| `colors.user.sh` | SketchyBar colors (bar, workspaces, focus highlight) |
-| `sketchybar.user.sh` | Bar items: remove built-in widgets, add your own |
-| `icons.user.sh` | Workspace app icons (Nerd Font glyphs) |
+| `app/` | Makaron.app: Swift sources, tests, build, signing, and permission scripts |
+| `src/` | Swift helpers for Dock autohide and menu bar autohide |
+| `install/` | Installation scripts |
+| `migrations/` | Timestamped migrations for existing installs |
+| `templates/makaron.conf.default` | Default user configuration |
+| `bin/` | Commands |
 
-Examples:
+## User configuration
 
-```toml
-# ~/.config/makaron/aerospace.user.toml
-[mode.main.binding]
-alt-enter = 'exec-and-forget open -na Ghostty'   # add a keybinding
-
-[[on-window-detected]]                            # route an app (overrides base rules)
-if.app-id = "com.spotify.client"
-run = ["move-node-to-workspace 5"]
-```
+The installer creates `~/.config/makaron/makaron.conf`. Updates regenerate it from the template and keep your values. Most settings live in the panel under `⌘,`.
 
 ```bash
-# ~/.config/makaron/colors.user.sh
-export SPACE_FOCUSED_BACKGROUND_COLOR=0xffff375f  # change the focus color
+CPU_ALERT_THRESHOLD=80       # CPU turns red above this usage (%)
+MEMORY_ALERT_THRESHOLD=80    # Memory turns red above this usage (%)
+STORAGE_ALERT_THRESHOLD=90   # Storage turns red above this usage (%)
+MAKARON_CHANNEL=stable       # Update channel: stable or edge
 ```
-
-Your AeroSpace keys win over the base config; your window rules run before Makaron's routing/float rules, written either as `[[on-window-detected]]` tables or as the `on-window-detected = [ {...} ]` array used in the current AeroSpace docs. The `[gaps]` block stays managed by `makaron-gaps`. A broken override file never breaks the desktop - Makaron falls back to the base config and `makaron-doctor` tells you why. Layout scalars live in `~/.config/makaron/makaron.conf` (`AEROSPACE_GAP_SIZE`, `SKETCHYBAR_HEIGHT`, `AEROSPACE_AUTO_DWINDLE`, `AEROSPACE_FOCUS_FOLLOWS_MOUSE`).
 
 ## Uninstall
 
@@ -299,61 +202,26 @@ Your AeroSpace keys win over the base config; your window rules run before Makar
 makaron-uninstall
 ```
 
-Stops the UI, restores macOS settings (from a snapshot taken at install time when available), removes symlinks, PATH entries, services, and Makaron itself. Optionally uninstalls the Homebrew packages Makaron installed - you choose. `--dry-run` shows the full plan first. Note: on setups installed before snapshotting existed, macOS settings revert to Apple factory defaults rather than your exact previous values.
+The command stops Makaron.app and gives the system ⌘⇥ back. It restores the macOS settings from the snapshot that the installer took, and it removes Makaron. Add `--dry-run` to see the plan first.
 
-## Releases and Update Channels
+## Releases and update channels
 
-Makaron ships as tagged releases (`vX.Y.Z`). By default `makaron-update` follows the **stable** channel and resets to the latest release tag. Switch channels with:
-
-```bash
-makaron-update --edge     # follow latest main
-makaron-update --stable   # back to releases
-```
-
-The choice is stored as `MAKARON_CHANNEL` in `~/.config/makaron/makaron.conf`.
-
-### Creating Migrations
-
-Create a new timestamped shell script in `migrations/` and make it executable:
+Makaron ships as tagged releases named `vX.Y.Z`. `makaron-update` follows the **stable** channel by default.
 
 ```bash
-chmod +x migrations/TIMESTAMP.sh
+makaron-update --edge
 ```
-
-### Manual Migration
 
 ```bash
-makaron-migrate
+makaron-update --stable
 ```
 
-## User Configuration
-
-Personal settings are stored in `~/.config/makaron/makaron.conf`. This file is created on install and preserved during updates. New variables added later get appended on update; existing values are never overwritten.
-
-Available settings:
-
-```bash
-BATTERY_LOW_THRESHOLD=20                # Battery warning threshold (%)
-SKETCHYBAR_COMPACT_MODE=false           # Hide CPU/memory/storage widgets on the right side
-SKETCHYBAR_HIDE_EMPTY_WORKSPACES=false  # Hide empty, non-focused workspaces in the bar
-AEROSPACE_GAP_SIZE=12                    # Window gap in pixels (0-40)
-CPU_ALERT_THRESHOLD=80                   # CPU turns alert color above this usage (%)
-MEMORY_ALERT_THRESHOLD=80                # Memory turns alert color above this usage (%)
-STORAGE_ALERT_THRESHOLD=90               # Disk label turns alert color above this usage (%)
-```
+The first command follows the latest `main`. The second goes back to releases.
 
 ## Contributing
 
-Contributions are welcome:
-
-1. Fork the repository
-2. Create a feature branch
-3. Commit your changes
-4. Push to the branch
-5. Open a pull request
-
-Please read [AGENTS.md](AGENTS.md) for development guidelines and code style.
+Read [AGENTS.md](AGENTS.md) for the development rules. Then open a pull request from a feature branch.
 
 ## License
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+Makaron is licensed under the MIT License. See [LICENSE](LICENSE). Makaron.app in `app/` reuses window server declarations and the window focus record from [AltTab](https://github.com/lwouis/alt-tab-macos), so `app/` is licensed under the GPL-3.0. See [app/LICENSE](app/LICENSE).

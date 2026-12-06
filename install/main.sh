@@ -93,8 +93,12 @@ check_app() {
 }
 
 echo "Core Components:"
-check_installed "aerospace" "AeroSpace" || true
-check_installed "sketchybar" "SketchyBar" || true
+if [ -x "$HOME/Applications/Makaron.app/Contents/MacOS/Makaron" ]; then
+    echo "  ✓ Makaron.app"
+else
+    echo "  ✗ Makaron.app (not installed)"
+    INSTALL_FAILED=1
+fi
 check_app "Ghostty" || true
 
 if [ -f "$HOME/.config/makaron/packages.conf" ]; then
@@ -122,9 +126,9 @@ else
     echo "✓ All critical components installed successfully!"
     echo ""
     echo "Commands:"
-    echo "  makaron-ui-full     - Start UI (full mode: SketchyBar + hidden menu bar)"
+    echo "  makaron-ui-full     - Start Makaron.app (menu bar item, ⌥Space panel, tiling, ⌘⇥)"
     echo "  makaron-ui-stop     - Stop UI"
-    echo "  makaron-gaps 12     - Set window gaps"
+    echo "  makaron help        - Command line for desktops, tiling, Move & Zoom"
     echo "  makaron-update      - Update"
     echo "  makaron-doctor      - Diagnostics"
     echo ""

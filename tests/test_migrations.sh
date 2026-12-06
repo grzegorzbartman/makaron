@@ -25,41 +25,28 @@ assert_not_contains "$OUT" '\e[' "no literal \\e escapes (bash 3.2)"
 /bin/bash "$REPO/bin/makaron-migrate" > "$OUT" 2>&1
 assert_not_contains "$OUT" "Running migration (" "second run has nothing pending"
 
-# Laptop gap default 0 -> 2: bumps only the old default, leaves other values
-GAP="$REPO/migrations/1793534390.sh"
-printf 'AEROSPACE_GAP_SIZE=12\nAEROSPACE_GAP_SIZE_LAPTOP=0\n' > "$HOME/.config/makaron/makaron.conf"
-bash "$GAP" >/dev/null && pass "gap migration runs" || fail "gap migration failed"
-assert_contains "$HOME/.config/makaron/makaron.conf" "AEROSPACE_GAP_SIZE_LAPTOP=2" "laptop gap bumped to 2"
-assert_contains "$HOME/.config/makaron/makaron.conf" "AEROSPACE_GAP_SIZE=12" "desktop gap untouched"
-printf 'AEROSPACE_GAP_SIZE_LAPTOP=6\n' > "$HOME/.config/makaron/makaron.conf"
-bash "$GAP" >/dev/null
-assert_contains "$HOME/.config/makaron/makaron.conf" "AEROSPACE_GAP_SIZE_LAPTOP=6" "custom laptop gap kept"
-bash "$GAP" >/dev/null && pass "gap migration idempotent" || fail "gap migration second run failed"
-
-# Laptop gap default -> 6: bumps the old defaults 0 and 2, keeps a custom value
-GAP6="$REPO/migrations/1793536079.sh"
-printf 'AEROSPACE_GAP_SIZE=12\nAEROSPACE_GAP_SIZE_LAPTOP=2\n' > "$HOME/.config/makaron/makaron.conf"
-bash "$GAP6" >/dev/null && pass "gap6 migration runs" || fail "gap6 migration failed"
-assert_contains "$HOME/.config/makaron/makaron.conf" "AEROSPACE_GAP_SIZE_LAPTOP=6" "laptop gap 2 bumped to 6"
-assert_contains "$HOME/.config/makaron/makaron.conf" "AEROSPACE_GAP_SIZE=12" "desktop gap untouched (gap6)"
-printf 'AEROSPACE_GAP_SIZE_LAPTOP=0\n' > "$HOME/.config/makaron/makaron.conf"
-bash "$GAP6" >/dev/null
-assert_contains "$HOME/.config/makaron/makaron.conf" "AEROSPACE_GAP_SIZE_LAPTOP=6" "laptop gap 0 bumped to 6"
-printf 'AEROSPACE_GAP_SIZE_LAPTOP=4\n' > "$HOME/.config/makaron/makaron.conf"
-bash "$GAP6" >/dev/null
-assert_contains "$HOME/.config/makaron/makaron.conf" "AEROSPACE_GAP_SIZE_LAPTOP=4" "custom laptop gap kept (gap6)"
-bash "$GAP6" >/dev/null && pass "gap6 migration idempotent" || fail "gap6 second run failed"
-
-# Laptop bar height default -> auto: switches the old default 32, keeps a custom value
-BARH="$REPO/migrations/1795251546.sh"
-printf 'SKETCHYBAR_HEIGHT=40\nSKETCHYBAR_HEIGHT_LAPTOP=32\n' > "$HOME/.config/makaron/makaron.conf"
-bash "$BARH" >/dev/null && pass "bar height migration runs" || fail "bar height migration failed"
-assert_contains "$HOME/.config/makaron/makaron.conf" "SKETCHYBAR_HEIGHT_LAPTOP=auto" "laptop bar 32 switched to auto"
-assert_contains "$HOME/.config/makaron/makaron.conf" "SKETCHYBAR_HEIGHT=40" "desktop bar untouched"
-printf 'SKETCHYBAR_HEIGHT_LAPTOP=36\n' > "$HOME/.config/makaron/makaron.conf"
-bash "$BARH" >/dev/null
-assert_contains "$HOME/.config/makaron/makaron.conf" "SKETCHYBAR_HEIGHT_LAPTOP=36" "custom laptop bar kept"
-bash "$BARH" >/dev/null && pass "bar height migration idempotent" || fail "bar height second run failed"
+# AeroSpace/SketchyBar -> Makaron.app: links, examples, binaries, and conf variables go; user values stay
+SWITCH="$(ls "$REPO"/migrations/*.sh | tail -1)"
+FAKE="$HOME/fake-makaron"
+mkdir -p "$FAKE/bin" "$FAKE/install/desktop" "$HOME/.config/makaron/generated" "$HOME/sketchybar-config"
+cat > "$FAKE/bin/makaron-ui-helpers" <<'STUB'
+stop_legacy_ui() { echo "legacy stopped" >> "$HOME/calls"; }
+get_ui_mode() { echo stop; }
+STUB
+echo 'echo "app installed" >> "$HOME/calls"' > "$FAKE/install/desktop/makaron-app.sh"
+touch "$FAKE/bin/makaron-cpu-stats" "$FAKE/bin/makaron-help-window" "$HOME/.config/makaron/aerospace.user.toml.example"
+ln -s "$FAKE/configs/sketchybar" "$HOME/.config/sketchybar"
+printf 'AEROSPACE_GAP_SIZE=12\nSKETCHYBAR_HEIGHT=40\nMAKARON_LAYOUT_PROFILE=auto\nCPU_ALERT_THRESHOLD=70\nMAKARON_CHANNEL=edge\n' > "$HOME/.config/makaron/makaron.conf"
+MAKARON_PATH="$FAKE" MAKARON_SKIP_SYSTEM_CHECK=1 bash "$SWITCH" >/dev/null && pass "switch migration runs" || fail "switch migration failed"
+assert_contains "$HOME/calls" "legacy stopped" "AeroSpace and SketchyBar stopped"
+assert_contains "$HOME/calls" "app installed" "Makaron.app installed"
+[ ! -e "$HOME/.config/sketchybar" ] && [ ! -e "$HOME/.config/makaron/generated" ] && pass "SketchyBar link and generated config removed" || fail "links left behind"
+[ ! -e "$FAKE/bin/makaron-cpu-stats" ] && [ ! -e "$HOME/.config/makaron/aerospace.user.toml.example" ] && pass "old binaries and examples removed" || fail "old files left behind"
+assert_not_contains "$HOME/.config/makaron/makaron.conf" "AEROSPACE_" "AeroSpace variables dropped"
+assert_not_contains "$HOME/.config/makaron/makaron.conf" "SKETCHYBAR_" "SketchyBar variables dropped"
+assert_contains "$HOME/.config/makaron/makaron.conf" "CPU_ALERT_THRESHOLD=70" "user threshold kept"
+assert_contains "$HOME/.config/makaron/makaron.conf" "MAKARON_CHANNEL=edge" "user channel kept"
+MAKARON_PATH="$FAKE" MAKARON_SKIP_SYSTEM_CHECK=1 bash "$SWITCH" >/dev/null && pass "switch migration idempotent" || fail "second run failed"
 
 # Dock helper: compiles makaron-dock into MAKARON_PATH, second run is a no-op
 if command -v swiftc >/dev/null 2>&1; then

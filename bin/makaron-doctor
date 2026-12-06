@@ -6,10 +6,7 @@ MAKARON_PATH="${MAKARON_PATH:-$HOME/.local/share/makaron}"
 MAKARON_CONF="${MAKARON_CONF:-$HOME/.config/makaron/makaron.conf}"
 MAKARON_TEMPLATE="$MAKARON_PATH/templates/makaron.conf.default"
 UI_MODE_FILE="${UI_MODE_FILE:-$HOME/.local/state/makaron/ui-mode}"
-SKETCHYBAR_LINK="${MAKARON_SKETCHYBAR_LINK:-$HOME/.config/sketchybar}"
-AEROSPACE_LINK="${MAKARON_AEROSPACE_LINK:-$HOME/.aerospace.toml}"
-AEROSPACE_GENERATED="${MAKARON_AEROSPACE_GENERATED:-$HOME/.config/makaron/generated/aerospace.toml}"
-MEMORY_BINARY="${MAKARON_MEMORY_BINARY:-$MAKARON_PATH/bin/makaron-memory-stats}"
+MAKARON_APP="${MAKARON_APP:-$HOME/Applications/Makaron.app}"
 
 DO_FIX=false
 OUTPUT_JSON=false
@@ -49,68 +46,6 @@ add_result() {
     STATUSES+=("$1")
     CHECKS+=("$2")
     MESSAGES+=("$3")
-}
-
-resolve_path() {
-    local path="$1"
-    if [ -L "$path" ]; then
-        local target
-        target=$(readlink "$path")
-        if [[ "$target" != /* ]]; then
-            target="$(dirname "$path")/$target"
-        fi
-        printf '%s\n' "$target"
-    else
-        printf '%s\n' "$path"
-    fi
-}
-
-backup_path() {
-    local path="$1"
-    local backup="${path}.backup.$(date +%s)"
-    mv "$path" "$backup"
-    printf '%s\n' "$backup"
-}
-
-ensure_symlink() {
-    local link="$1"
-    local target="$2"
-
-    mkdir -p "$(dirname "$link")"
-
-    if [ -L "$link" ]; then
-        rm "$link"
-    elif [ -e "$link" ]; then
-        backup_path "$link" >/dev/null || return 1
-    fi
-
-    ln -s "$target" "$link"
-}
-
-check_symlink() {
-    local name="$1"
-    local link="$2"
-    local target="$3"
-
-    if [ ! -e "$target" ]; then
-        add_result "fail" "$name" "target missing: $target"
-        return
-    fi
-
-    if [ -L "$link" ] && [ "$(resolve_path "$link")" = "$target" ]; then
-        add_result "ok" "$name" "$link"
-        return
-    fi
-
-    if [ "$DO_FIX" = true ]; then
-        if ensure_symlink "$link" "$target"; then
-            add_result "fixed" "$name" "$link -> $target"
-        else
-            add_result "fail" "$name" "could not repair $link"
-        fi
-    else
-        add_result "fail" "$name" "expected $link -> $target"
-    fi
 }
 
 check_repo() {
@@ -253,46 +188,6 @@ check_makaron_conf() {
     fi
 }
 
-# Which layout profile is active and why (auto detection vs. makaron.conf).
-check_layout_profile() {
-    local helpers="$MAKARON_PATH/bin/makaron-ui-helpers"
-    [ -f "$helpers" ] || return 0
-    MAKARON_CONF_PATH="$MAKARON_CONF"
-    # shellcheck source=bin/makaron-ui-helpers
-    source "$helpers"
-    add_result "ok" "layout-profile" "$(describe_layout_profile)"
-}
-
-check_desktop_layout() {
-    local helpers="$MAKARON_PATH/bin/makaron-ui-helpers"
-    if [ ! -f "$helpers" ]; then
-        add_result "fail" "desktop-layout" "missing makaron-ui-helpers"
-        return
-    fi
-
-    MAKARON_CONF_PATH="$MAKARON_CONF"
-    # shellcheck source=bin/makaron-ui-helpers
-    source "$helpers"
-
-    local result
-    if result="$(verify_desktop_state 2>&1)"; then
-        add_result "ok" "desktop-layout" "${result##*$'\n'}"
-        return
-    fi
-
-    if [ "$DO_FIX" = true ]; then
-        apply_desktop_state >/dev/null 2>&1
-
-        if result="$(verify_desktop_state 2>&1)"; then
-            add_result "fixed" "desktop-layout" "${result##*$'\n'}"
-        else
-            add_result "fail" "desktop-layout" "layout repair did not converge"
-        fi
-    else
-        add_result "warn" "desktop-layout" "run makaron-doctor --fix"
-    fi
-}
-
 ui_mode() {
     if [ -f "$UI_MODE_FILE" ]; then
         cat "$UI_MODE_FILE"
@@ -301,117 +196,60 @@ ui_mode() {
     fi
 }
 
-service_health_message() {
-    local mode="$1"
-    local problems=()
-
-    if [ "$mode" = "stop" ]; then
-        echo "ui mode is stop"
-        return
-    fi
-
-    if command -v aerospace >/dev/null 2>&1 && ! pgrep -f "AeroSpace" >/dev/null 2>&1; then
-        problems+=("AeroSpace stopped")
-    fi
-
-    if [ "$mode" = "full" ]; then
-        if command -v sketchybar >/dev/null 2>&1 && ! pgrep -f "sketchybar" >/dev/null 2>&1; then
-            problems+=("SketchyBar stopped")
-        fi
-    fi
-
-    if [ "${#problems[@]}" -eq 0 ]; then
-        echo "services match $mode mode"
-    else
-        local IFS=", "
-        echo "${problems[*]}"
-    fi
+load_ui_helpers() {
+    # shellcheck source=bin/makaron-ui-helpers
+    [ -f "$MAKARON_PATH/bin/makaron-ui-helpers" ] && source "$MAKARON_PATH/bin/makaron-ui-helpers"
 }
 
-check_ui_services() {
-    local mode
-    mode=$(ui_mode)
-
-    if [ "$mode" = "stop" ]; then
-        add_result "skipped" "ui-services" "ui mode is stop"
-        return
-    fi
-
-    local message
-    message=$(service_health_message "$mode")
-    if [[ "$message" != *"stopped"* ]]; then
-        add_result "ok" "ui-services" "$message"
-        return
-    fi
-
-    if [ "$DO_FIX" = true ]; then
-        if [ -f "$MAKARON_PATH/bin/makaron-ui-helpers" ]; then
-            # shellcheck source=/dev/null
-            source "$MAKARON_PATH/bin/makaron-ui-helpers"
-            if reload_current_ui >/dev/null 2>&1; then
-                add_result "fixed" "ui-services" "reloaded $mode mode"
-            else
-                add_result "warn" "ui-services" "reload attempted, re-run makaron-doctor to verify"
-            fi
+check_makaron_app() {
+    if [ ! -x "$MAKARON_APP/Contents/MacOS/Makaron" ]; then
+        if [ "$DO_FIX" = true ] && source "$MAKARON_PATH/install/desktop/makaron-app.sh" >/dev/null 2>&1 &&
+            [ -x "$MAKARON_APP/Contents/MacOS/Makaron" ]; then
+            add_result "fixed" "makaron-app" "built and installed $MAKARON_APP"
         else
-            add_result "fail" "ui-services" "missing makaron-ui-helpers"
+            add_result "fail" "makaron-app" "missing $MAKARON_APP; run makaron-doctor --fix"
+            return
         fi
     else
-        add_result "warn" "ui-services" "$message"
+        add_result "ok" "makaron-app" "$MAKARON_APP $(plutil -extract CFBundleShortVersionString raw "$MAKARON_APP/Contents/Info.plist" 2>/dev/null)"
+    fi
+
+    if [ "$(ui_mode)" = "stop" ]; then
+        add_result "skipped" "makaron-running" "ui mode is stop"
+    elif pgrep -x Makaron >/dev/null 2>&1; then
+        add_result "ok" "makaron-running" "menu bar item and ⌥Space panel are up"
+    elif [ "$DO_FIX" = true ] && load_ui_helpers && start_makaron_app >/dev/null 2>&1; then
+        add_result "fixed" "makaron-running" "started Makaron.app"
+    else
+        add_result "warn" "makaron-running" "Makaron.app is not running; run makaron-ui-full"
+    fi
+
+    local log="$HOME/Library/Logs/Makaron.log"
+    if grep -E 'no Accessibility permission|switcher ready' "$log" 2>/dev/null | tail -n 1 | grep -q 'no Accessibility'; then
+        add_result "warn" "accessibility" "grant Makaron in Privacy & Security > Device Control and Data Access"
     fi
 }
 
-check_aerospace_generated() {
-    local base="$MAKARON_PATH/configs/aerospace/.aerospace.toml"
-    local user_file="$HOME/.config/makaron/aerospace.user.toml"
-    local status_file="$HOME/.local/state/makaron/aerospace-generate.status"
-
-    if [ ! -f "$AEROSPACE_GENERATED" ] ||
-        [ "$base" -nt "$AEROSPACE_GENERATED" ] ||
-        { [ -f "$user_file" ] && [ "$user_file" -nt "$AEROSPACE_GENERATED" ]; }; then
-        if [ "$DO_FIX" = true ] && [ -f "$MAKARON_PATH/bin/makaron-aerospace-generate" ]; then
-            bash "$MAKARON_PATH/bin/makaron-aerospace-generate" >/dev/null 2>&1
-            if [ -f "$AEROSPACE_GENERATED" ]; then
-                add_result "fixed" "aerospace-generated" "regenerated"
-            else
-                add_result "fail" "aerospace-generated" "regeneration failed"
-            fi
-        elif [ ! -f "$AEROSPACE_GENERATED" ]; then
-            add_result "fail" "aerospace-generated" "missing; run makaron-doctor --fix"
-        else
-            add_result "warn" "aerospace-generated" "stale; run makaron-reload-aerospace-sketchybar"
-        fi
-        return
-    fi
-
-    local gen_status
-    gen_status=$(cat "$status_file" 2>/dev/null)
-    if [[ "$gen_status" == fallback* ]]; then
-        add_result "warn" "aerospace-generated" "aerospace.user.toml ignored: ${gen_status#fallback }"
+# AeroSpace keeps every window on one macOS Space and SketchyBar draws a second bar: neither may run.
+check_legacy_ui() {
+    local running=()
+    pgrep -x AeroSpace >/dev/null 2>&1 && running+=("AeroSpace")
+    pgrep -x sketchybar >/dev/null 2>&1 && running+=("SketchyBar")
+    if [ "${#running[@]}" -eq 0 ]; then
+        add_result "ok" "legacy-ui" "AeroSpace and SketchyBar are off"
+    elif [ "$DO_FIX" = true ] && load_ui_helpers && stop_legacy_ui >/dev/null 2>&1; then
+        add_result "fixed" "legacy-ui" "stopped ${running[*]}"
     else
-        add_result "ok" "aerospace-generated" "$AEROSPACE_GENERATED"
+        add_result "warn" "legacy-ui" "${running[*]} running; run makaron-doctor --fix"
     fi
 }
 
-# Ask the running AeroSpace to validate ~/.aerospace.toml: errors go to
-# stdout (nonzero exit), warnings to stderr (exit 0).
-check_aerospace_config() {
-    if ! command -v aerospace >/dev/null 2>&1 || ! pgrep -f "AeroSpace" >/dev/null 2>&1; then
-        add_result "skipped" "aerospace-config" "AeroSpace not running"
-        return
-    fi
-
-    local out err count
-    err=$(mktemp) || return 0
-    if ! out=$(aerospace reload-config --dry-run --no-gui 2>"$err"); then
-        add_result "fail" "aerospace-config" "rejected: $(grep -m1 . <<< "$out" | sed 's/^\[ERROR\] //')"
-    elif grep -q . "$err"; then
-        count=$(grep -c . "$err")
-        add_result "warn" "aerospace-config" "$(grep -m1 . "$err" | sed 's/^\[WARNING\] //')$([ "$count" -gt 1 ] && echo " (+$((count - 1)) more)")"
+check_spaces() {
+    if [ "$(defaults read com.apple.spaces spans-displays 2>/dev/null)" = "1" ]; then
+        add_result "warn" "separate-spaces" "turn on Desktop & Dock > Displays have separate Spaces, then log out"
     else
-        add_result "ok" "aerospace-config" "no warnings"
+        add_result "ok" "separate-spaces" "each display has its own desktops"
     fi
-    rm -f "$err"
 }
 
 run_checks() {
@@ -419,21 +257,13 @@ run_checks() {
 
     if [ -d "$MAKARON_PATH" ]; then
         check_version
-        check_symlink "sketchybar-symlink" "$SKETCHYBAR_LINK" "$MAKARON_PATH/configs/sketchybar"
-        check_aerospace_generated
-        check_symlink "aerospace-symlink" "$AEROSPACE_LINK" "$AEROSPACE_GENERATED"
-        check_swift_binary "memory-binary" "$MEMORY_BINARY" "$MAKARON_PATH/src/memory_stats.swift"
-        check_swift_binary "cpu-binary" "$MAKARON_PATH/bin/makaron-cpu-stats" "$MAKARON_PATH/src/cpu_stats.swift"
-        check_swift_binary "notch-binary" "$MAKARON_PATH/bin/makaron-has-notch" "$MAKARON_PATH/src/has_notch.swift"
-        check_swift_binary "screen-binary" "$MAKARON_PATH/bin/makaron-screen-info" "$MAKARON_PATH/src/screen_info.swift"
-        check_swift_binary "audio-binary" "$MAKARON_PATH/bin/makaron-audio-out" "$MAKARON_PATH/src/audio_out.swift"
         check_swift_binary "dock-binary" "$MAKARON_PATH/bin/makaron-dock" "$MAKARON_PATH/src/dock.swift"
+        check_swift_binary "menubar-binary" "$MAKARON_PATH/bin/makaron-menubar" "$MAKARON_PATH/src/menubar.swift"
         check_bin_permissions
         check_makaron_conf
-        check_ui_services
-        check_aerospace_config
-        check_layout_profile
-        check_desktop_layout
+        check_makaron_app
+        check_legacy_ui
+        check_spaces
     fi
 }
 

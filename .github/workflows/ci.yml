@@ -57,11 +57,27 @@ jobs:
           exit "$rc"
 
       - name: Smoke-run headless helpers
-        run: |
-          bin/makaron-cpu-stats | grep -qE '^[0-9]+$'
-          bin/makaron-memory-stats | grep -qE 'GB'
-          bin/makaron-storage-stats | grep -qE '^[0-9.]+/[0-9.]+ (TB|GB)$'
-          bin/makaron-audio-out | grep -qE '^(bluetooth|other) ([0-9]+|-)$'
+        run: bin/makaron-dock status | grep -qE '^autohide=[01] reserve=[0-9]+$'
 
       - name: Tests
         run: tests/run.sh
+
+  app:
+    # Makaron.app uses macOS 27 APIs, and macos-latest still ships the macOS 26 SDK.
+    runs-on: xcode-27
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Permissions guard
+        run: app/check-permissions.sh
+
+      - name: Build (ad-hoc signed, warnings are errors)
+        run: SWIFT_FLAGS=-warnings-as-errors app/build.sh
+
+      - name: Tests
+        run: app/test.sh
+
+      - name: Smoke test
+        run: app/build/Makaron.app/Contents/MacOS/Makaron list

@@ -3,224 +3,29 @@
 
 MAKARON_PATH="${MAKARON_PATH:-$HOME/.local/share/makaron}"
 UI_MODE_FILE="${UI_MODE_FILE:-$HOME/.local/state/makaron/ui-mode}"
-MAKARON_CONF_PATH="${MAKARON_CONF_PATH:-$HOME/.config/makaron/makaron.conf}"
-
-# Notch / screen detection caches — Swift cold-start (~1s) is too expensive to
-# repeat. Invalidated from display_change.sh on monitor hotplug.
-NOTCH_CACHE_FILE="${NOTCH_CACHE_FILE:-/tmp/makaron_$(id -u)_notch_v2}"
-SCREEN_CACHE_FILE="${SCREEN_CACHE_FILE:-/tmp/makaron_$(id -u)_screen_v1}"
-
-# Floating-bar offset from the top edge (desktop profile). sketchybarrc reads
-# it through _get_bar_y_offset, which is part of the window outer.top math.
-MAKARON_BAR_Y_OFFSET=4
-
-# Built-in displays narrower than this (in points) get the laptop profile when
-# MAKARON_LAYOUT_PROFILE=auto: MacBook Neo (1408), Air 13 (1470) and Pro 14
-# (1512) at default scaling. "More Space" scaling and Air 15 / Pro 16 are above.
-MAKARON_LAPTOP_MAX_WIDTH=1600
-
-# --- Layout profile (desktop | laptop) ---
-
-# "<builtin_width> <builtin_height> <screen_count>" in points; built-in size
-# is "0 0" when the lid is closed or only external displays are active.
-_screen_probe() {
-    if [ ! -f "$SCREEN_CACHE_FILE" ]; then
-        local result="" fmt='^[0-9]+ [0-9]+ [0-9]+$'
-        if [ -x "$MAKARON_PATH/bin/makaron-screen-info" ]; then
-            result=$("$MAKARON_PATH/bin/makaron-screen-info" 2>/dev/null)
-        fi
-        if ! [[ "$result" =~ $fmt ]]; then
-            result=$(swift -e 'import AppKit
-var w = 0, h = 0
-for s in NSScreen.screens {
-    guard let id = s.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID,
-          CGDisplayIsBuiltin(id) != 0 else { continue }
-    w = Int(s.frame.width.rounded()); h = Int(s.frame.height.rounded()); break
-}
-print("\(w) \(h) \(NSScreen.screens.count)")' 2>/dev/null)
-        fi
-        if [[ "$result" =~ $fmt ]]; then
-            echo "$result" > "$SCREEN_CACHE_FILE" 2>/dev/null || true
-        else
-            # Probe failed: behave like a desktop but never cache it
-            result="0 0 0"
-        fi
-        echo "$result"
-        return
-    fi
-    cat "$SCREEN_CACHE_FILE" 2>/dev/null || echo "0 0 0"
-}
-
-invalidate_screen_cache() {
-    rm -f "$SCREEN_CACHE_FILE" 2>/dev/null || true
-}
-
-# Configured profile: auto (default) | desktop | laptop
-_get_layout_profile_setting() {
-    (
-        MAKARON_LAYOUT_PROFILE=auto
-        [ -f "$MAKARON_CONF_PATH" ] && source "$MAKARON_CONF_PATH"
-        case "${MAKARON_LAYOUT_PROFILE:-}" in
-            desktop|laptop) echo "$MAKARON_LAYOUT_PROFILE" ;;
-            *) echo auto ;;
-        esac
-    )
-}
-
-# Effective profile. auto = laptop when the built-in display is the only
-# screen and is narrower than MAKARON_LAPTOP_MAX_WIDTH points.
-_get_layout_profile() {
-    local setting
-    setting="$(_get_layout_profile_setting)"
-    if [ "$setting" != "auto" ]; then
-        echo "$setting"
-        return
-    fi
-    local width count
-    read -r width _ count <<< "$(_screen_probe)"
-    if [ "${count:-0}" -eq 1 ] && [ "${width:-0}" -gt 0 ] &&
-        [ "$width" -lt "$MAKARON_LAPTOP_MAX_WIDTH" ]; then
-        echo laptop
-    else
-        echo desktop
-    fi
-}
-
-# Human-readable profile line for doctor / makaron-layout.
-describe_layout_profile() {
-    local setting profile width height count
-    setting="$(_get_layout_profile_setting)"
-    profile="$(_get_layout_profile)"
-    read -r width height count <<< "$(_screen_probe)"
-    local screen="no built-in display"
-    [ "${width:-0}" -gt 0 ] && screen="built-in ${width}x${height} pt"
-    echo "$profile ($setting; $screen, ${count:-0} screen(s); gap $(_get_gap_size)px, bar $(_get_bar_height)px)"
-}
-
-# makaron.conf key holding the gap / bar height for the active profile.
-_gap_conf_key() {
-    [ "$(_get_layout_profile)" = "laptop" ] && echo AEROSPACE_GAP_SIZE_LAPTOP || echo AEROSPACE_GAP_SIZE
-}
-
-_bar_height_conf_key() {
-    [ "$(_get_layout_profile)" = "laptop" ] && echo SKETCHYBAR_HEIGHT_LAPTOP || echo SKETCHYBAR_HEIGHT
-}
-
-# Bar height, shared with sketchybarrc via SKETCHYBAR_HEIGHT[_LAPTOP] in makaron.conf.
-_get_bar_height() {
-    (
-        SKETCHYBAR_HEIGHT=40
-        SKETCHYBAR_HEIGHT_LAPTOP=auto
-        [ -f "$MAKARON_CONF_PATH" ] && source "$MAKARON_CONF_PATH"
-        key="$(_bar_height_conf_key)"
-        value="${!key:-}"
-        # auto = height of the notch strip (37.5pt at "More Space" scaling), 32 without a notch
-        if [ "$key" = "SKETCHYBAR_HEIGHT_LAPTOP" ] && ! [[ "$value" =~ ^[0-9]+$ ]]; then
-            value=32
-            _has_builtin_notch && value="$(_notch_top_inset)"
-        fi
-        if [[ "$value" =~ ^[0-9]+$ ]] && [ "$value" -ge 20 ] && [ "$value" -le 80 ]; then
-            echo "$value"
-        elif [ "$key" = "SKETCHYBAR_HEIGHT_LAPTOP" ]; then
-            echo 32
-        else
-            echo 40
-        fi
-    )
-}
-
-# The laptop bar is flat and flush with the top edge (fills the notch strip);
-# the desktop bar floats MAKARON_BAR_Y_OFFSET px below it.
-_get_bar_y_offset() {
-    [ "$(_get_layout_profile)" = "laptop" ] && echo 0 || echo "$MAKARON_BAR_Y_OFFSET"
-}
-
-# Gap fields written to ~/.aerospace.toml by _set_aerospace_gaps.
-MAKARON_GAP_KEYS=(inner.horizontal inner.vertical outer.left outer.bottom outer.right)
-
-set_makaron_conf_value() {
-    local key="$1" value="$2"
-    mkdir -p "$(dirname "$MAKARON_CONF_PATH")"
-    touch "$MAKARON_CONF_PATH"
-
-    if grep -q "^${key}=" "$MAKARON_CONF_PATH" 2>/dev/null; then
-        sed -i '' "s|^${key}=.*|${key}=${value}|" "$MAKARON_CONF_PATH"
-    else
-        printf '%s=%s\n' "$key" "$value" >> "$MAKARON_CONF_PATH"
-    fi
-}
-
-_get_gap_size() {
-    (
-        AEROSPACE_GAP_SIZE=12
-        AEROSPACE_GAP_SIZE_LAPTOP=6
-        [ -f "$MAKARON_CONF_PATH" ] && source "$MAKARON_CONF_PATH"
-        key="$(_gap_conf_key)"
-        value="${!key:-}"
-        if [[ "$value" =~ ^[0-9]+$ ]] && [ "$value" -le 40 ]; then
-            echo "$value"
-        elif [ "$key" = "AEROSPACE_GAP_SIZE_LAPTOP" ]; then
-            echo 6
-        else
-            echo 12
-        fi
-    )
-}
-
-# Accordion padding (px the active window is inset so the stacked ones peek
-# out). Desktop keeps AeroSpace's 30; the laptop profile uses 12.
-_get_accordion_padding() {
-    (
-        AEROSPACE_ACCORDION_PADDING=30
-        AEROSPACE_ACCORDION_PADDING_LAPTOP=12
-        [ -f "$MAKARON_CONF_PATH" ] && source "$MAKARON_CONF_PATH"
-        if [ "$(_get_layout_profile)" = "laptop" ]; then
-            key=AEROSPACE_ACCORDION_PADDING_LAPTOP fallback=12
-        else
-            key=AEROSPACE_ACCORDION_PADDING fallback=30
-        fi
-        value="${!key:-}"
-        if [[ "$value" =~ ^[0-9]+$ ]] && [ "$value" -le 100 ]; then
-            echo "$value"
-        else
-            echo "$fallback"
-        fi
-    )
-}
-
-# Tiles the laptop profile allows side by side before the workspace flips to
-# accordion (scripts/tiles-guard.sh). 0 = off; always 0 on desktop.
-_get_max_tiles() {
-    [ "$(_get_layout_profile)" = "laptop" ] || { echo 0; return; }
-    (
-        AEROSPACE_LAPTOP_MAX_TILES=2
-        [ -f "$MAKARON_CONF_PATH" ] && source "$MAKARON_CONF_PATH"
-        [[ "${AEROSPACE_LAPTOP_MAX_TILES:-}" =~ ^[0-9]+$ ]] && echo "$AEROSPACE_LAPTOP_MAX_TILES" || echo 2
-    )
-}
+MAKARON_APP="${MAKARON_APP:-$HOME/Applications/Makaron.app}"
+MAKARON_APP_LABEL="io.github.grzegorzbartman.makaron"
+MAKARON_APP_PLIST="$HOME/Library/LaunchAgents/$MAKARON_APP_LABEL.plist"
 
 # --- UI Mode State ---
 save_ui_mode() {
-    local mode="$1"
     mkdir -p "$(dirname "$UI_MODE_FILE")"
-    echo "$mode" > "$UI_MODE_FILE"
+    echo "$1" > "$UI_MODE_FILE"
 }
 
 get_ui_mode() {
     if [ -f "$UI_MODE_FILE" ]; then
         cat "$UI_MODE_FILE"
     else
-        echo "full"  # default
+        echo "full"
     fi
 }
 
 reload_current_ui() {
-    local mode=$(get_ui_mode)
-    case "$mode" in
+    case "$(get_ui_mode)" in
         full)
             echo "Reloading full UI..."
-            start_sketchybar
-            apply_desktop_state
+            start_makaron_app
             ;;
         stop)
             echo "UI is stopped, skipping reload."
@@ -228,322 +33,70 @@ reload_current_ui() {
     esac
 }
 
-# --- AeroSpace Config ---
-
-# Detect the built-in notch and the height of its unusable top strip.
-# Cache format: "<has_notch> <top_inset>". Cached because Swift cold-start
-# (~1s) makes this expensive to repeat; invalidated on monitor hotplug.
-_notch_probe() {
-    if [ ! -f "$NOTCH_CACHE_FILE" ]; then
-        local result="" fmt='^[01] [0-9]+$'
-        if [ -x "$MAKARON_PATH/bin/makaron-has-notch" ]; then
-            result=$("$MAKARON_PATH/bin/makaron-has-notch" 2>/dev/null)
-        fi
-        # No binary, or a stale one with the old output format: slow interpreter fallback
-        if ! [[ "$result" =~ $fmt ]]; then
-            result=$(swift -e 'import AppKit
-if let s = NSScreen.screens.first(where: { $0.safeAreaInsets.top > 0 }) {
-    print("1 \(max(Int((s.frame.maxY - s.visibleFrame.maxY).rounded()), 0))")
-} else { print("0 0") }' 2>/dev/null)
-        fi
-        if [[ "$result" =~ $fmt ]]; then
-            echo "$result" > "$NOTCH_CACHE_FILE" 2>/dev/null || true
-        else
-            # Probe failed: assume no notch but never cache it, so the next call retries
-            result="0 0"
-        fi
-        echo "$result"
-        return
-    fi
-    cat "$NOTCH_CACHE_FILE" 2>/dev/null || echo "0 0"
+# --- Makaron.app ---
+makaron_app_running() {
+    pgrep -x Makaron >/dev/null 2>&1
 }
 
-_has_builtin_notch() {
-    [[ "$(_notch_probe | awk '{print $1}')" == "1" ]]
-}
-
-_notch_top_inset() {
-    local inset
-    inset=$(_notch_probe | awk '{print $2}')
-    [[ "$inset" =~ ^[0-9]+$ ]] && echo "$inset" || echo 0
-}
-
-# Invalidate notch cache (call from display_change handler).
-invalidate_notch_cache() {
-    rm -f "$NOTCH_CACHE_FILE" 2>/dev/null || true
-}
-
-_resolve_aerospace_config_path() {
-    local config_link="${AEROSPACE_CONFIG_PATH:-$HOME/.aerospace.toml}"
-    if [ -L "$config_link" ]; then
-        local target="$(readlink "$config_link")"
-        [[ "$target" != /* ]] && target="$(dirname "$config_link")/$target"
-        echo "$target"
-    else
-        echo "$config_link"
-    fi
-}
-
-# Compute the canonical `outer.top = ...` line for the given mode/gap/notch state.
-# Single source of truth for switch_aerospace_config.
-#
-# full mode: reserve SketchyBar + gap without a notch. A notched built-in screen
-# uses only the gap because the notch/menu-bar area absorbs the bar.
-_expected_outer_top_line() {
-    local mode="$1" gap="$2" has_notch="$3"
-    case "$mode" in
-        full)
-            local bar_bottom=$(( $(_get_bar_height) + $(_get_bar_y_offset) ))
-            local bar_top=$(( bar_bottom + gap ))
-            if [ "$has_notch" = "true" ]; then
-                # The bar may extend below the notch strip; keep a full gap
-                # between the bar's bottom edge and the window tops.
-                local inset overhang
-                inset=$(_notch_top_inset)
-                overhang=$(( bar_bottom - inset ))
-                [ "$overhang" -lt 0 ] && overhang=0
-                echo "    outer.top = [{ monitor.\"Built-in\" = $((gap + overhang)) }, $bar_top]"
-            else
-                echo "    outer.top = $bar_top"
-            fi
-            ;;
-    esac
-}
-
-switch_aerospace_config() {
-    local mode="$1" gap="${2:-$(_get_gap_size)}"
-
-    local config_file
-    config_file="$(_resolve_aerospace_config_path)"
-
-    if [ ! -f "$config_file" ]; then
-        echo "  ⚠️  AeroSpace config not found: $config_file"
+# The LaunchAgent starts the app at login and after a crash; disable keeps it off at login in stop mode.
+start_makaron_app() {
+    if [ ! -x "$MAKARON_APP/Contents/MacOS/Makaron" ] || [ ! -f "$MAKARON_APP_PLIST" ]; then
+        echo "  ⚠️  Makaron.app not installed (run makaron-doctor --fix)"
         return 1
     fi
-
-    local has_notch=false
-    _has_builtin_notch && has_notch=true
-
-    local outer_top
-    outer_top="$(_expected_outer_top_line "$mode" "$gap" "$has_notch")"
-
-    if [ -z "$outer_top" ]; then
-        echo "  ⚠️  Unknown aerospace config mode: $mode"
-        return 1
-    fi
-
-    sed -i '' "s|    outer\.top = .*|$outer_top|" "$config_file"
-    echo "  ✓ AeroSpace outer.top set for: $mode mode (notch: $has_notch)"
-}
-
-# Build the canonical TOML line for a given gap key (matches what we write).
-# Padding mirrors the original template so re-reads are exact-match friendly.
-_aerospace_gap_line() {
-    local key="$1" size="$2"
-    case "$key" in
-        inner.horizontal) printf '    inner.horizontal = %s' "$size" ;;
-        inner.vertical)   printf '    inner.vertical =   %s' "$size" ;;
-        outer.left)       printf '    outer.left =       %s' "$size" ;;
-        outer.bottom)     printf '    outer.bottom =     %s' "$size" ;;
-        outer.right)      printf '    outer.right =      %s' "$size" ;;
-    esac
-}
-
-# Set AeroSpace inner/outer gaps (excluding outer.top which depends on SketchyBar/notch).
-# Iterates MAKARON_GAP_KEYS so writer and verifier never drift.
-# Warns if any expected line is missing — usually a hand-edited config.
-_set_aerospace_gaps() {
-    local size="$1"  # gap size in px
-
-    local config_file
-    config_file="$(_resolve_aerospace_config_path)"
-    [ ! -f "$config_file" ] && return 1
-
-    local missing=() key escaped replacement
-    for key in "${MAKARON_GAP_KEYS[@]}"; do
-        escaped="${key//./\\.}"
-        if grep -qE "^    ${escaped} =" "$config_file"; then
-            replacement="$(_aerospace_gap_line "$key" "$size")"
-            sed -i '' "s|^    ${escaped} =.*|${replacement}|" "$config_file"
-        else
-            missing+=("$key")
-        fi
-    done
-
-    echo "  ✓ AeroSpace gaps set to ${size}px"
-    if [ ${#missing[@]} -gt 0 ]; then
-        echo "  ⚠️  Could not set: ${missing[*]} (hand-edited config?)"
-    fi
-}
-
-# Top-level `accordion-padding = N` line (profile-dependent, like the gaps).
-_set_accordion_padding() {
-    local size="$1" config_file
-    config_file="$(_resolve_aerospace_config_path)"
-    [ ! -f "$config_file" ] && return 1
-    if grep -qE '^accordion-padding = ' "$config_file"; then
-        sed -i '' "s|^accordion-padding = .*|accordion-padding = ${size}|" "$config_file"
-        echo "  ✓ AeroSpace accordion padding set to ${size}px"
+    launchctl enable "gui/$(id -u)/$MAKARON_APP_LABEL" 2>/dev/null || true
+    if launchctl print "gui/$(id -u)/$MAKARON_APP_LABEL" >/dev/null 2>&1; then
+        launchctl kickstart -k "gui/$(id -u)/$MAKARON_APP_LABEL" 2>/dev/null || true
     else
-        echo "  ⚠️  Could not set accordion-padding (hand-edited config?)"
+        launchctl bootstrap "gui/$(id -u)" "$MAKARON_APP_PLIST" 2>/dev/null || true
     fi
-}
-
-# ============================================================================
-# apply_desktop_state — single source of truth for layout (gaps + top).
-#
-# Scope: layout only. Does NOT start/stop AeroSpace, SketchyBar, or apply macOS
-# settings. Callers (makaron-ui-full) handle bootstrap.
-#
-# Inputs read: ui-mode state file.
-# Outputs:     ~/.aerospace.toml (inner/outer gaps + outer.top).
-# ============================================================================
-apply_desktop_state() {
-    local ui_mode gap
-    ui_mode=$(get_ui_mode)
-
-    if [ "$ui_mode" = "stop" ]; then
-        # In stop mode the user explicitly wants nothing running. Don't touch
-        # the toml.
-        [ -n "${MAKARON_APPLY_VERBOSE:-}" ] && \
-            echo "  UI mode is 'stop' — desktop state not applied"
-        return 0
-    fi
-
-    gap="$(_get_gap_size)"
-    _set_aerospace_gaps "$gap"
-    _set_accordion_padding "$(_get_accordion_padding)"
-    switch_aerospace_config "$ui_mode" "$gap"
-
-    if command -v aerospace &> /dev/null && pgrep -f "AeroSpace" > /dev/null; then
-        aerospace reload-config 2>/dev/null || true
-    fi
-}
-
-# --- AeroSpace ---
-start_aerospace() {
-    if command -v aerospace &> /dev/null; then
-        if ! pgrep -f "AeroSpace" > /dev/null; then
-            echo "  Starting AeroSpace..."
-            open -a AeroSpace
-            sleep 2
-        fi
-        echo "  Enabling AeroSpace..."
-        aerospace enable on
-        aerospace reload-config
-        echo "  ✓ AeroSpace enabled and config reloaded"
+    for _ in {1..20}; do makaron_app_running && break; sleep 0.25; done
+    if makaron_app_running; then
+        echo "  ✓ Makaron.app started"
     else
-        echo "  ⚠️  AeroSpace not installed"
-    fi
-}
-
-stop_aerospace() {
-    if command -v aerospace &> /dev/null; then
-        if pgrep -f "AeroSpace" > /dev/null; then
-            echo "  Disabling AeroSpace..."
-            aerospace enable off
-            echo "  ✓ AeroSpace disabled"
-        else
-            echo "  ⚠️  AeroSpace not running"
-        fi
-    else
-        echo "  ⚠️  AeroSpace not installed"
-    fi
-}
-
-# --- SketchyBar ---
-sketchybar_service_started() {
-    brew services list 2>/dev/null | awk '$1 == "sketchybar" && $2 == "started" { found=1 } END { exit !found }'
-}
-
-start_sketchybar() {
-    if command -v sketchybar &> /dev/null; then
-        if ! sketchybar_service_started; then
-            echo "  Starting SketchyBar..."
-            if ! brew services start sketchybar; then
-                echo "  ⚠️  Failed to start SketchyBar service"
-                return 1
-            fi
-            sleep 2
-        fi
-
-        if ! sketchybar_service_started; then
-            echo "  ⚠️  SketchyBar service is not running"
-            return 1
-        fi
-
-        echo "  Reloading SketchyBar config..."
-        if ! sketchybar --reload; then
-            echo "  ⚠️  Failed to reload SketchyBar config"
-            return 1
-        fi
-        echo "  ✓ SketchyBar started and config reloaded"
-    else
-        echo "  ⚠️  SketchyBar not installed"
+        echo "  ⚠️  Makaron.app did not start, see ~/Library/Logs/Makaron.log"
         return 1
     fi
 }
 
-stop_sketchybar() {
-    if command -v sketchybar &> /dev/null; then
-        if sketchybar_service_started; then
-            echo "  Stopping SketchyBar..."
-            brew services stop sketchybar 2>/dev/null
-            echo "  ✓ SketchyBar stopped"
-        else
-            echo "  ⚠️  SketchyBar not running"
-        fi
-    else
-        echo "  ⚠️  SketchyBar not installed"
-    fi
+# SIGTERM makes the app turn the system ⌘⇥ back on; `restore` covers a crashed or killed app.
+stop_makaron_app() {
+    launchctl disable "gui/$(id -u)/$MAKARON_APP_LABEL" 2>/dev/null || true
+    launchctl bootout "gui/$(id -u)/$MAKARON_APP_LABEL" 2>/dev/null || true
+    pkill -x Makaron 2>/dev/null || true
+    [ -x "$MAKARON_APP/Contents/MacOS/Makaron" ] && "$MAKARON_APP/Contents/MacOS/Makaron" restore >/dev/null 2>&1
+    echo "  ✓ Makaron.app stopped"
 }
 
-verify_desktop_state() {
-    local ui_mode gap config_file drift=0 key escaped actual
-    ui_mode="$(get_ui_mode)"
+# --- AeroSpace and SketchyBar (replaced by Makaron.app) ---
+AEROSPACE_STUB="# Makaron.app replaced AeroSpace (it keeps every window on one macOS Space).
+# This keeps AeroSpace from starting at login: it unregisters its login item when it reads this file.
+start-at-login = false"
 
-    if [ "$ui_mode" = "stop" ]; then
-        echo "  ✓ Desktop UI is stopped"
-        return 0
-    fi
-
-    gap="$(_get_gap_size)"
-    config_file="$(_resolve_aerospace_config_path)"
-    if [ ! -f "$config_file" ]; then
-        echo "  ❌ AeroSpace config not found: $config_file"
-        return 1
-    fi
-
-    for key in "${MAKARON_GAP_KEYS[@]}"; do
-        escaped="${key//./\\.}"
-        actual="$(grep -E "^    ${escaped} =" "$config_file" | awk '{print $3}')"
-        if [ "$actual" != "$gap" ]; then
-            echo "  ⚠️  ${key}=${actual:-missing}, expected $gap"
-            drift=1
+# AeroSpace registers its own login item while its config says start-at-login = true, and drops it when a
+# config load says false. Makaron's symlink becomes a stub with false; a user's own config is left alone.
+stop_legacy_ui() {
+    local link="$HOME/.aerospace.toml" target
+    target=$(readlink "$link" 2>/dev/null)
+    if [ -d "/Applications/AeroSpace.app" ] || [ -L "$link" ]; then
+        if [ ! -e "$link" ] || [[ "$target" == *makaron* ]]; then
+            rm -f "$link"
+            printf '%s\n' "$AEROSPACE_STUB" > "$link"
+            echo "  ✓ ~/.aerospace.toml replaced with a stub (start-at-login = false)"
+        elif ! grep -q '^start-at-login = false' "$link" 2>/dev/null; then
+            echo "  ⚠️  ~/.aerospace.toml is your own; set start-at-login = false so AeroSpace stays off"
         fi
-    done
-
-    local has_notch=false expected_top actual_top
-    _has_builtin_notch && has_notch=true
-    expected_top="$(_expected_outer_top_line "$ui_mode" "$gap" "$has_notch")"
-    actual_top="$(grep -E '^    outer\.top = ' "$config_file" | head -1)"
-    if [ "$actual_top" != "$expected_top" ]; then
-        echo "  ⚠️  outer.top does not match gap=$gap, notch=$has_notch"
-        drift=1
     fi
-
-    local padding actual_padding
-    padding="$(_get_accordion_padding)"
-    actual_padding="$(grep -E '^accordion-padding = ' "$config_file" | awk '{print $3}')"
-    if [ "$actual_padding" != "$padding" ]; then
-        echo "  ⚠️  accordion-padding=${actual_padding:-missing}, expected $padding"
-        drift=1
+    if pgrep -x AeroSpace >/dev/null 2>&1; then
+        command -v aerospace >/dev/null 2>&1 && aerospace reload-config --no-gui >/dev/null 2>&1
+        osascript -e 'tell application id "bobko.aerospace" to quit' >/dev/null 2>&1 || pkill -x AeroSpace 2>/dev/null || true
+        echo "  ✓ AeroSpace stopped"
     fi
-
-    if [ "$drift" -eq 0 ]; then
-        echo "  ✓ Desktop state is in sync (gap=${gap}px)"
+    if command -v brew >/dev/null 2>&1 && brew services list 2>/dev/null | awk '$1 == "sketchybar" && $2 != "none" { found=1 } END { exit !found }'; then
+        brew services stop sketchybar >/dev/null 2>&1 || true
+        echo "  ✓ SketchyBar stopped"
     fi
-    return "$drift"
+    pkill -x sketchybar 2>/dev/null || true
 }
 
 # --- macOS Settings ---
@@ -677,10 +230,10 @@ EOF
 # killall Dock can exit 0, and launchd (KeepAlive SuccessfulExit=false) then never respawns it;
 # a respawned Dock may also keep the stale bottom reserve until autohide is toggled.
 _restart_dock() {
-    local autohide=false opposite=true i state
+    local autohide=false opposite=true state
     [ "$(defaults read com.apple.dock autohide 2>/dev/null)" = 1 ] && autohide=true opposite=false
     launchctl kickstart -k "gui/$(id -u)/com.apple.Dock.agent" 2>/dev/null || killall Dock 2>/dev/null
-    for i in {1..20}; do pgrep -x Dock >/dev/null && break; sleep 0.25; done
+    for _ in {1..20}; do pgrep -x Dock >/dev/null && break; sleep 0.25; done
     [ "$autohide" = true ] && state=on || state=off
     "$MAKARON_PATH/bin/makaron-dock" "$state" 2>/dev/null && return
     osascript -e "tell application \"System Events\" to set autohide of dock preferences to $opposite" \
@@ -688,47 +241,27 @@ _restart_dock() {
         -e "tell application \"System Events\" to set autohide of dock preferences to $autohide" >/dev/null 2>&1 || true
 }
 
+# The Dock stays as the user set it (the Makaron panel toggles it); tiling uses whatever space it leaves.
+# The menu bar shows on the desktop, because the Makaron item lives there.
 apply_macos_full_settings() {
-    echo "  Hiding macOS Dock..."
-    defaults write com.apple.dock autohide -bool true
-    echo "  ✓ Dock hidden (autohide enabled)"
-
-    echo "  Enabling window grouping by application..."
-    defaults write com.apple.dock expose-group-apps -bool true
-    _restart_dock
-    echo "  ✓ Window grouping enabled (required for AeroSpace)"
-
-    echo "  Disabling Three Finger Drag (enabling Mission Control gesture)..."
+    echo "  Disabling Three Finger Drag (enabling Mission Control gestures)..."
     defaults write com.apple.driver.AppleBluetoothMultitouch.trackpad TrackpadThreeFingerDrag -bool false 2>/dev/null
     defaults write com.apple.AppleMultitouchTrackpad TrackpadThreeFingerDrag -bool false 2>/dev/null
-    echo "  ✓ Three Finger Swipe Up for Mission Control enabled"
-
-    echo "  Hiding menu bar (auto-hide always)..."
-    if _set_menubar_autohide "Always"; then
-        echo "  ✓ Menu bar set to auto-hide (Always)"
-    else
-        echo "  ⚠️  Menu bar autohide was not applied"
-    fi
+    echo "  ✓ Three finger swipes switch desktops and open Mission Control"
+    _show_menubar_on_desktop
 }
 
 restore_macos_defaults() {
-    echo "  Showing macOS Dock..."
-    defaults write com.apple.dock autohide -bool false
-    echo "  ✓ Dock visible"
-
-    echo "  Restoring default window grouping..."
-    defaults write com.apple.dock expose-group-apps -bool false
-    _restart_dock
-    echo "  ✓ Window grouping restored to default"
-
     echo "  Enabling Three Finger Drag..."
     defaults write com.apple.driver.AppleBluetoothMultitouch.trackpad TrackpadThreeFingerDrag -bool true 2>/dev/null
     defaults write com.apple.AppleMultitouchTrackpad TrackpadThreeFingerDrag -bool true 2>/dev/null
     echo "  ✓ Three Finger Drag enabled"
+    _show_menubar_on_desktop
+}
 
-    echo "  Showing menu bar on desktop (auto-hide in fullscreen)..."
+_show_menubar_on_desktop() {
     if _set_menubar_autohide "In Full Screen Only"; then
-        echo "  ✓ Menu bar visible on desktop (In Full Screen Only)"
+        echo "  ✓ Menu bar visible on the desktop (hidden in full screen)"
     else
         echo "  ⚠️  Menu bar visibility was not applied"
     fi

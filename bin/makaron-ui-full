@@ -1,5 +1,5 @@
 #!/bin/bash
-# Start full Makaron UI: AeroSpace + SketchyBar
+# Start full Makaron UI: Makaron.app (menu bar item, panel, tiling, ⌘⇥) on native macOS Spaces
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/makaron-ui-helpers"
@@ -7,15 +7,10 @@ source "$SCRIPT_DIR/makaron-ui-helpers"
 echo "🚀 Starting Makaron UI (full mode)..."
 echo ""
 
-stop_sketchybar
-
-start_aerospace
-start_sketchybar
+stop_legacy_ui
 apply_macos_full_settings
+start_makaron_app
 save_ui_mode "full"
 
-# Layout derived from ui-mode (single source of truth).
-apply_desktop_state
-
 echo ""
-echo "✅ Full UI started. Use 'makaron-ui-stop' to disable."
+echo "✅ Full UI started. Press ⌥Space for the Makaron panel. Use 'makaron-ui-stop' to disable."

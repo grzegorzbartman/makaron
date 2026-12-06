@@ -2,9 +2,15 @@
 
 ## What Is Makaron
 
-Makaron is a macOS desktop environment manager for focused, keyboard-driven work. It orchestrates AeroSpace for tiling windows, SketchyBar as a fixed top status bar, Ghostty as the terminal, and install/update scripts for optional terminal and developer tooling.
+Makaron is a macOS desktop environment manager for focused, keyboard-driven work. Its core is **Makaron.app**
+(`app/`), built from source on the user's Mac: a menu bar item, the keyboard-driven Makaron panel (`⌥Space`),
+tiling per desktop, Move & Zoom, and the ⌘⇥ window switcher, all on the **native macOS desktops (Spaces)** that
+Mission Control manages. Around it Makaron installs Ghostty, optional terminal and developer tools, and macOS
+settings, and keeps them current with `makaron-update` and migrations.
 
-The desktop layout defaults to 12px window gaps, a persistent user setting. Full UI mode reserves the 40px SketchyBar height plus the configured gap on screens without a notch. SketchyBar is a floating liquid-glass bar (margin, corner radius, blur, 1px specular border, SF Pro labels) with an appearance-aware light/dark palette in `configs/sketchybar/colors.sh`. In the `laptop` layout profile it is instead a flat edge-to-edge bar flush with the top (no margin, radius or border) that fills the notch strip. `sketchybarrc` takes height and `y_offset` from `_get_bar_height()` / `_get_bar_y_offset()` in `bin/makaron-ui-helpers` (desktop `y_offset` = `MAKARON_BAR_Y_OFFSET` = 4, laptop 0) because both are part of the window `outer.top` math; pill heights scale down with the bar (`ITEM_HEIGHT`); in the laptop profile pills are 3/4 of the bar height and fonts grow 1pt per 3px of pill above 24.
+Makaron once ran AeroSpace and SketchyBar. Migration `1796555143.sh` replaced them; `stop_legacy_ui` in
+`bin/makaron-ui-helpers` keeps AeroSpace from coming back (its login item) and Makaron.app quits AeroSpace if it
+starts anyway, because AeroSpace keeps every window on one macOS Space.
 
 ## General Guidelines
 - Read this file for context before making changes.
@@ -18,7 +24,7 @@ Unless the user says otherwise, every change follows this flow:
   - Read this file, then `git status` and `git diff`.
   - Check for breakage risk for both new and existing users (the `makaron-update` path and `migrations/` folder).
   - Check that new keyboard shortcuts don't conflict with Polish characters (lowercase and uppercase: ą, ć, ę, ł, ń, ó, ś, ź, ż, Ą, Ć, Ę, Ł, Ń, Ó, Ś, Ź, Ż).
-- Run `tests/run.sh` (generator merge, makaron.conf regeneration, help overlay, self-contained migrations; each test runs in a throwaway `HOME`). CI runs it on `macos-latest` after compiling every `src/*.swift`.
+- Run `tests/run.sh` (makaron.conf regeneration, self-contained migrations; each test runs in a throwaway `HOME`) and the app checks in [Makaron.app](#makaronapp-app). CI runs `tests/run.sh` on `macos-latest` after compiling every `src/*.swift`, and builds and tests `app/` on `xcode-27`.
 - Push the branch and open a Pull Request, then return the PR link to the user.
 
 ## Releasing
@@ -66,131 +72,96 @@ install_formula_critical "formula" "Display Name" "command-to-check"
 
 **Homebrew paths:** Always use `$(brew --prefix)` instead of hardcoded paths like `/opt/homebrew` - supports Apple Silicon, Intel, and local installs.
 
-### Swift Binaries (`src/`)
-Makaron compiles small Swift helpers (e.g. `swiftc -O -o bin/makaron-memory-stats src/memory_stats.swift`):
+### Swift Helpers (`src/`)
+Two single-file helpers, compiled by `install/desktop/makaron-app.sh` (`swiftc -O -o bin/makaron-<name> src/<name>.swift`), binaries gitignored:
 
-- Source files: `src/*.swift`
-- Compiled binaries: `bin/` (gitignored)
-- Compilation runs automatically during `install/desktop/sketchybar.sh`
+- `dock.swift` (`bin/makaron-dock status|on|off|heal`) sets Dock autohide through the private `CoreDockSetAutoHideEnabled` (what System Events uses), so it needs no Automation permission. `heal`: autohide on but a Dock-side inset in `NSScreen.visibleFrame` -> re-toggle.
+- `menubar.swift` (`bin/makaron-menubar always|desktop|fullscreen|never|status`) sets menu bar autohide the way System Settings does: `_HIHideMenuBar` + `AppleMenuBarVisibleInFullscreen`, `com.apple.controlcenter AutoHideMenuBarOption`, the SkyLight flag, then the distributed notifications. Makaron keeps the menu bar visible on the desktop ("In Full Screen Only"), because its item lives there.
 
-### Why Swift
-- `memory_stats.swift` uses Mach `host_statistics64` API to match Activity Monitor exactly. Shell-based alternatives (`vm_stat`, `top`) give inaccurate numbers.
-- `cpu_stats.swift` (`bin/makaron-cpu-stats`) computes CPU load from `host_statistics(HOST_CPU_LOAD_INFO)` tick deltas between runs (state in `/tmp/makaron_<uid>_cpu_ticks`), matching Activity Monitor. `ps -A -o %cpu` gives decayed per-process averages and lags.
-- `has_notch.swift` reads `NSScreen.safeAreaInsets` for notch detection (compiled to avoid the ~1s `swift -e` cold start).
-- `storage_stats.swift` uses `volumeAvailableCapacityForImportantUsage` to count purgeable space (e.g. Time Machine local snapshots) as free, matching Finder. `df` treats purgeable as used and over-reports. Prints `used/total unit` (e.g. `1.4/2 TB`).
-- `audio_out.swift` (`bin/makaron-audio-out`) reads the default output device transport and volume from CoreAudio (`bluetooth|other <0-100|->`), ~50ms instead of `osascript` + `system_profiler`.
-- `menubar.swift` (`bin/makaron-menubar always|desktop|fullscreen|never|status`) sets menu bar autohide the way System Settings does: `_HIHideMenuBar` + `AppleMenuBarVisibleInFullscreen` (NSGlobalDomain), `com.apple.controlcenter AutoHideMenuBarOption` (0-3), the SkyLight flag, then the `AppleInterfaceMenuBarHidingChangedNotification` / `AppleInterfaceFullScreenMenuBarVisibilityChangedNotification` distributed notifications. No Accessibility permission, no focus steal.
-- `dock.swift` (`bin/makaron-dock status|on|off|heal`) sets Dock autohide through the private `CoreDockSetAutoHideEnabled` (what System Events uses), so it needs no Automation permission - SketchyBar plugins are refused System Events (-1743). `heal`: autohide pref on but a Dock-side inset in `NSScreen.visibleFrame` (a Dock respawned by macOS can keep its space reserved, windows stop short of the bottom) -> re-toggle; exit 1 if the reserve stays.
-- `help_window.swift` is the shortcut overlay panel (`bin/makaron-help-window`): borderless NSPanel + WKWebView over NSVisualEffectView glass; AeroSpace ignores non-standard panels so it is never tiled.
+---
+
+## Makaron.app (`app/`)
+
+### Hard rules
+1. **One permission, Accessibility** (macOS 27: **Privacy & Security → Device Control and Data Access**). Never add screen capture, camera, microphone, or audio input APIs, and never add `NS…UsageDescription` keys. `app/check-permissions.sh` enforces it in CI. CoreAudio is not used; reading the output volume would be allowed, opening an input is not.
+2. **Never need SIP disabled.** Desktop switching presses the user's **Switch to Desktop N** shortcut; moving a window to another desktop drags it by the title bar while pressing that shortcut. Do not call `CGSManagedDisplaySetCurrentSpace` or inject into the Dock.
+3. **Always give the system ⌘⇥ back.** `setSystemCommandTab(enabled: false)` outlives the process. `atexit`, the SIGTERM/SIGINT/SIGHUP handlers in `main.swift`, **Disable**, `makaron restore`, `makaron-ui-stop`, and `makaron-uninstall` turn it back on. A new exit path must too.
+4. **Keep the ⌘⇥ event tap callback fast and free of side effects** (`SwitcherKeys.swallows`): no I/O, no logging, no AX calls. Swallow only ⌘⇥ and ⌘⇧⇥, and the session keys while a session is active; never `flagsChanged`. Keep the `tapDisabledByTimeout` re-enable.
+5. **macOS 27 on Apple Silicon only.** No `#available` checks.
+6. **No dependencies and no build system.** `app/build.sh` compiles `app/src/*.swift` with `swiftc` (AppKit, SwiftUI for the panel, SkyLight).
+7. **Everything on the main thread.** The only exception is the git update check in `Updater.swift`.
+8. **Private APIs only in `app/src/Private.swift`.** Name who else uses a new one (AltTab, AeroSpace, yabai, Hammerspoon).
+9. **Never change `CFBundleIdentifier`** (`io.github.grzegorzbartman.makaron`). macOS keys the permission to it.
+10. **Tunable values in `app/src/Config.swift`.**
+11. **Never bind ⌥ with a, c, e, l, n, o, s, x, or z.** On a Polish keyboard they type ą ć ę ł ń ó ś ź ż. A test checks every registered combo. Tiling keys are registered only while the current desktop tiles.
+12. **Look like macOS, work from the keyboard.** Every panel action has a key, and the footer names the keys for the selected row.
+13. **License:** `app/` reuses AltTab code and is GPL-3.0 (`app/LICENSE`); the rest of the repo is MIT.
+
+### Code map
+| File | Responsibility |
+|---|---|
+| `main.swift` | Entry point, `list`, `keys`, `restore`, CLI dispatch, log, exit handlers, permission prompt |
+| `CLI.swift` | Usage, `Command(arguments:)`, sending a command to the running app, the `Shortcuts` table |
+| `Controller.swift` | Refresh loop, the status item and panel, `Command` dispatch, key bindings per desktop, `PanelHost` |
+| `StatusItem.swift` | The menu bar item: tiling symbol, desktop number, optional CPU/memory/storage, update arrow |
+| `Panel.swift` | Panel model, rows, `Fuzzy` search, keyboard handling, actions (non-activating key panel) |
+| `PanelView.swift` | The SwiftUI views of the panel |
+| `Updater.swift` | Update check (stable tag or edge `origin/main`), running update and doctor in Ghostty |
+| `Switcher*.swift` | The ⌘⇥ switcher: event tap, panel, window list across desktops |
+| `Hotkeys.swift` | Carbon `RegisterEventHotKey` for a list of `KeyCombo`s |
+| `Tiling.swift` / `Tiler.swift` | Pure dwindle/accordion tree; tiled desktops, `AXObserver` per app, drag to swap or resize |
+| `WindowFrame.swift` | Work area (`visibleFrame`: menu bar and a visible Dock excluded), Moom gap math, setting frames |
+| `Spaces.swift` | Model: `Display` → `Space` → `SpaceWindow`, read from the window server |
+| `Windows.swift` | Focus a window, titles, press **Switch to Desktop N**, move a window by dragging |
+| `MissionControl.swift` | Add a desktop by pressing Mission Control's Add Desktop button |
+| `Stats.swift` | CPU, memory, storage numbers that match Activity Monitor and Finder |
+| `Apps.swift` | App names, new Ghostty window |
+| `Private.swift` | SkyLight, HIServices, and CoreDock declarations |
+| `tests/main.swift` | Spaces model, frames, tiling tree, CLI, shortcuts, search, status item |
+
+### Facts learned the hard way
+Verified on macOS 27.2.x. Do not "fix" them away.
+
+- **Reading Spaces needs no permission.** `CGSCopyManagedDisplaySpaces` lists Spaces per display; `CGSCopyWindowsWithOptionsAndTags` with option `0x2` lists the visible windows of one Space and drops phantom windows. A full read takes about 20 ms.
+- **A Space's UUID is stable** across restarts and across reordering in Mission Control; its id and number are not. Anything stored per desktop is keyed by UUID: tiling (`~/.config/makaron/tiling`) and names (`~/.config/makaron/desktop-names`, `UUID<TAB>name`, `DesktopNames` in `Spaces.swift`).
+- **Fronting a process does not switch to a window on another Space**, and AX gives no element for it. `Controller.focus` presses **Switch to Desktop N** and focuses on `activeSpaceDidChangeNotification`, with a 1 s fallback. The ⌘⇥ switcher finds other-Space elements through `_AXUIElementCreateWithRemoteToken` (AltTab's brute force) and raising one switches Space.
+- **macOS creates the Switch to Desktop N shortcut of a new desktop turned off, or not at all.** `Windows.turnOnDesktopShortcuts` adds the missing ones as Ctrl+N and applies them with `CGSSetSymbolicHotKeyValue`/`Enabled`.
+- **The autohidden menu bar is drawn by MenuBarAgent at window level 25** and covers any window below that level. A custom top bar under it was unclickable; that is why Makaron uses a menu bar item and a panel, not its own bar.
+- **A non-activating panel takes the keyboard without activating Makaron** (`KeyPanel.canBecomeKey`), so the user's focused window stays focused and Move & Zoom from the panel acts on it. The panel reads keys with a local event monitor, not a text field.
+- **Activating Ghostty jumps to a desktop with a Ghostty window.** `Apps.newTerminal` posts ⌘N to Ghostty's pid in the background and activates it once the new window is on this desktop. Apple Events would need Automation.
+- **The Dock posts a screen parameters change when it shows or hides,** so `Controller.relayout` re-tiles with the new `visibleFrame`.
+- **Tiling assumes "Displays have separate Spaces"**; `macos_settings.sh` sets `spans-displays` false and the doctor warns otherwise.
+- **The permission is tied to the signature.** `app/signing-cert.sh` creates "makaron local signing" so updates keep the grant; an ad-hoc build loses it. A stale entry looks granted but is not: `tccutil reset Accessibility io.github.grzegorzbartman.makaron`. `makaron-app.sh` resets it when the designated requirement changes.
+- **`CGRect(x: 1 / 2, ...)` is integer division.** Write Move & Zoom fractions through `unit(_:_:_:_:)` in `Config.swift`.
+- **AeroSpace registers its own login item** while its config says `start-at-login = true` and drops it on a config load that says false; `stop_legacy_ui` leaves a stub `~/.aerospace.toml` with false.
+
+### How to verify a change
+```bash
+SWIFT_FLAGS=-warnings-as-errors app/build.sh
+app/test.sh
+app/check-permissions.sh
+app/build/Makaron.app/Contents/MacOS/Makaron list
+app/build/Makaron.app/Contents/MacOS/Makaron keys
+```
+A live run from `app/build` is safe: stop the installed copy first (`makaron-ui-stop`), and `pkill -f app/build/Makaron.app` afterwards (SIGTERM gives ⌘⇥ back). You cannot see the screen or press keys: check windows with `CGWindowListCopyWindowInfo`, the status item through `AXExtrasMenuBar`, and ask the human for the rest.
 
 ---
 
 ## User Commands (`bin/`)
-
 All commands are in `bin/` and added to `$PATH` during install.
 
-### UI Mode Commands
-Two mutually exclusive modes, persisted in `~/.local/state/makaron/ui-mode`:
-
-| Command | Components | Dock | Menu Bar |
-|---|---|---|---|
-| `makaron-ui-full` | AeroSpace + SketchyBar | Hidden (autohide) | Hidden (autohide) |
-| `makaron-ui-stop` | Nothing | Visible | Visible |
-
-- `makaron-ui-helpers` is a shared library, not a user command. It contains AeroSpace, SketchyBar, layout, macOS settings, and UI mode helpers.
-
-### Layout Commands
-- `makaron-gaps <0-40>` and `makaron-gaps-zero` - Persist and apply AeroSpace gaps. Writes the key of the active layout profile (`AEROSPACE_GAP_SIZE` or `AEROSPACE_GAP_SIZE_LAPTOP`).
-- `makaron-gaps-toggle` - Toggle gaps between 0 and the last non-zero value (remembered per profile in `~/.local/state/makaron/gaps-last-<profile>`). Bound to `alt-shift-g`.
-- `makaron-layout [auto|desktop|laptop]` - Show or persist `MAKARON_LAYOUT_PROFILE`, then re-apply layout and reload the bar. The effective profile comes from `_get_layout_profile()` in `makaron-ui-helpers`: `auto` = `laptop` when `makaron-screen-info` (Swift, `src/screen_info.swift`, cached in `/tmp/makaron_<uid>_screen_v1`) reports a lone built-in display narrower than `MAKARON_LAPTOP_MAX_WIDTH` (1600 pt). `_get_gap_size()` / `_get_bar_height()` / `_get_accordion_padding()` resolve to the profile's variables; `sketchybarrc` and `float-all-toggle.sh` source the helpers for the same values. `apply_desktop_state` also rewrites the top-level `accordion-padding` line (30 desktop / 12 laptop), so it is managed like `[gaps]`.
-- `configs/aerospace/scripts/tiles-guard.sh` - runs from `on-focus-changed` and `exec-on-workspace-change` (after the SketchyBar triggers; closing a non-focused window fires neither, so the next focus or workspace switch catches up). In the laptop profile, more than `AEROSPACE_LAPTOP_MAX_TILES` (2) tiled windows in the focused workspace -> `flatten-workspace-tree` + `layout --root h_accordion`; back under the limit a workspace it flipped returns to `h_tiles`. State per workspace in `/tmp/makaron-<uid>-tiles-guard-<ws>` (`auto` = flipped by the guard, `user` = the user tiled it again, left alone). Floating windows are not counted (`%{window-layout}`). `auto-dwindle.sh` exits on accordion roots so the two never fight. `0` disables; always off on desktop.
-- `makaron-help` - Keyboard shortcut overlay (bound to alt-shift-slash; also left click on the bar's M mark). The panel has a macOS-style close button; esc, click-away, or a second invocation also close it. Parses the live generated AeroSpace config (user overrides included) into HTML and shows it in the `makaron-help-window` glass panel; unknown user commands render verbatim. Second invocation closes the panel (toggle); falls back to the browser when the binary is missing. `--print-html` writes the HTML to stdout (tests).
-
-### System Commands
-- `makaron-update` - Resets installed repo to the latest release tag (`stable` channel, default) or `origin/main` (`edge`), runs migrations, reloads UI. `--stable`/`--edge` persist the channel in `MAKARON_CHANNEL`, `--laptop`/`--desktop`/`--auto-layout` persist `MAKARON_LAYOUT_PROFILE` (makaron.conf).
-- `makaron-version` - Prints `git describe` version and update channel.
-- `makaron-reinstall` - Removes `~/.local/share/makaron/`, re-clones, re-installs.
-- `makaron-select-packages` - Re-run optional package selection UI (gum-based).
-- `makaron-reload-aerospace-sketchybar` - Reloads AeroSpace + SketchyBar and re-applies layout state.
-- `makaron-macos-config-reload` - Re-applies macOS settings from `install/macos_settings.sh`.
-- `makaron-doctor` - Concise health check with optional safe repairs.
-- `makaron-uninstall` - Full uninstall: stops UI, restores defaults from `~/.local/state/makaron/defaults-snapshot/` (write-once snapshot taken by `install/macos_settings.sh`; key registry in `install/defaults-registry.sh`), removes symlinks/PATH/services/repo. Flags: `-y`, `--keep-packages`, `--dry-run`.
-
-### Development Commands
-- `makaron-dev-add-migration` may not exist in every checkout. If absent, create a timestamped migration manually in `migrations/`.
-
----
-
-## UI Modes Detail
-
-### AeroSpace Layout
-`switch_aerospace_config()` in `makaron-ui-helpers` updates `outer.top` in `~/.aerospace.toml`.
-
-All five regular gap fields use `AEROSPACE_GAP_SIZE` (default `12`): `inner.horizontal`, `inner.vertical`, `outer.left`, `outer.bottom`, and `outer.right`.
-
-For gap `g`, bar height `h`, bar y-offset `y` (4) and notch-strip height `i` (from `makaron-has-notch`), the top reserve is:
-- **Full mode + no notch:** `outer.top = h + y + g`
-- **Full mode + built-in notch:** `outer.top = [{ monitor."Built-in" = g + max(0, h + y - i) }, h + y + g]` - the overhang term keeps a full gap below the bar, which extends past the notch strip.
-
-Notch detection uses `NSScreen.safeAreaInsets.top`, never model names. MacBook Neo and MacBook Air M1 built-in displays are handled as screens without a notch. External monitors are always handled without a notch. Display changes invalidate the cache and reapply the same persisted gap.
-
-The function resolves the symlink target before editing to modify the actual config file.
+- `makaron` - Command line for the running app (`desktop`, `move-to-desktop`, `frame`, `tile`, `terminal`, `name-desktop`, `panel`, `shortcuts`, `list`, `keys`, `restore`). Commands go to the app as a distributed notification, so they work without Accessibility in the shell.
+- `makaron-ui-full` / `makaron-ui-stop` - Start Makaron.app (LaunchAgent `io.github.grzegorzbartman.makaron`, enabled) or stop it (disabled, so it stays off at login). Mode persisted in `~/.local/state/makaron/ui-mode`.
+- `makaron-ui-helpers` - Shared library: UI mode state, start/stop of the app, `stop_legacy_ui`, menu bar and Dock helpers.
+- `makaron-update` - Resets the installed repo to the latest release tag (`stable`, default) or `origin/main` (`edge`), runs migrations, rebuilds Makaron.app when `app/` changed (tree hash in `~/.local/state/makaron/app-build`), restarts it in full mode. `--stable`/`--edge` persist `MAKARON_CHANNEL`.
+- `makaron-version`, `makaron-reinstall`, `makaron-select-packages`, `makaron-macos-config-reload`, `makaron-migrate`.
+- `makaron-doctor` - Repo, version, helpers, makaron.conf, Makaron.app installed and running, Accessibility hint from the log, AeroSpace/SketchyBar off, separate Spaces. `--fix` builds and starts the app and stops the legacy UI; `--json`.
+- `makaron-uninstall` - Stops the app, gives ⌘⇥ back, restores defaults from `~/.local/state/makaron/defaults-snapshot/`, removes the app, LaunchAgent, symlinks, PATH, repo. Flags: `-y`, `--keep-packages`, `--dry-run`.
 
 ### macOS Settings Per Mode
-- **Full**: dock autohide, window grouping on (required for AeroSpace), Three Finger Drag off (enables Mission Control), menu bar autohide.
-- **Stop**: dock visible, window grouping off, Three Finger Drag on (restored).
-- Restart Dock only via `_restart_dock`, never bare `killall Dock`: Dock can exit 0 and launchd (`KeepAlive.SuccessfulExit=false`) then never respawns it, leaving no Dock and a stale bottom reserve. The helper uses `launchctl kickstart -k` and re-applies autohide through `makaron-dock` (System Events fallback).
-
-### Menu Bar Autohide
-`_set_menubar_autohide()` ("Always" in full, "In Full Screen Only" in stop) calls `bin/makaron-menubar`, which applies the change live in under 0.2s. A bare `defaults write _HIHideMenuBar` updates the pref but not the screen: the window server only reacts to the distributed notification. `SLSSetMenuBarAutohideEnabled` alone flips a flag without moving the bar. When the binary is missing or fails, `_set_menubar_autohide_ui()` falls back to the old AppleScript UI click (quit/reopen System Settings on the Menu Bar pane, localized EN/PL/DE/FR dropdown values, opposite-then-target toggle trick; needs Accessibility). To verify, read the `Menubar` window bounds from `CGWindowListCopyWindowInfo` (y = 0 shown, negative hidden); `NSScreen.visibleFrame` follows the pref, not the screen.
-
----
-
-## SketchyBar Plugins
-
-### Architecture
-Plugins live in `configs/sketchybar/plugins/`. Each plugin follows this pattern:
-1. Load the colors: `source "$CONFIG_DIR/colors.sh"`
-2. Get data (system call, compiled binary, etc.)
-3. Update SketchyBar: `sketchybar --set "$NAME" icon="..." label="..." icon.color=$COLOR`
-
-### Color Format
-All colors use ARGB hex: `0xffRRGGBB` (ff = fully opaque). `configs/sketchybar/colors.sh` resolves the brand palette (see `assets/branding/COLORS.md`: Ink/Cream glyphs, Blue #0d6efd focus, Amber update dot, Red alerts) from the system appearance (`defaults read -g AppleInterfaceStyle`): light and dark liquid-glass variants, each with the matching system blue (`007aff` light / `0a84ff` dark). `plugins/appearance_change.sh` (hidden `appearance_check` item, 10s poll) reloads the bar when the appearance flips.
-
-### SketchyBar Color Variables
-`configs/sketchybar/colors.sh` exports:
-
-```bash
-# Bar
-BAR_COLOR, BAR_BACKGROUND_COLOR, BAR_BLUR, BAR_BORDER_COLOR
-# Items
-ICON_COLOR, LABEL_COLOR
-# Workspaces (inactive)
-SPACE_ICON_COLOR, SPACE_LABEL_COLOR, SPACE_BACKGROUND_COLOR, SPACE_BORDER_COLOR
-# Workspaces (focused)
-SPACE_FOCUSED_ICON_COLOR, SPACE_FOCUSED_LABEL_COLOR, SPACE_FOCUSED_BACKGROUND_COLOR, SPACE_FOCUSED_BORDER_COLOR
-# Threshold alerts (cpu/memory/storage pills, low battery)
-ALERT_COLOR, ALERT_BACKGROUND_COLOR
-# Update pill (solid brand amber, ink text; same in both modes)
-UPDATE_COLOR, UPDATE_BACKGROUND_COLOR
-```
-
-### Key Plugins
-- **makaron_menu.sh** - Version label for the `makaron_logo` popup (the bar's "Apple menu": outline M mark from `configs/sketchybar/assets/`, first item on the left, gated by `SKETCHYBAR_LOGO`; left click opens the shortcut overlay via `plugins/makaron_logo_click.sh`, right click opens the popup: Shortcuts / Update / Doctor / Reload bar).
-- **aerospace.sh** - Workspace indicator with animated (`--animate sin 12`) three-level hierarchy: focused = accent pill + app icons, occupied = quiet pill + app icons, empty = bare dimmed number. Icons use Nerd Font. Multi-monitor aware via `$MONITOR` parameter. On `aerospace_workspace_change` it only refreshes workspaces matching `$FOCUSED_WORKSPACE` or `$PREV_WORKSPACE`; all other senders fall through to the full refresh path. Honors `SKETCHYBAR_HIDE_EMPTY_WORKSPACES` from `makaron.conf` (focused workspace is always drawn).
-- **wifi.sh** - Icon-only link state from `ifconfig <wifi-if>` (`status: active`); never `system_profiler SPAirPortDataType`, which blocks for seconds.
-- **battery.sh** - Battery status with low-threshold warning from `makaron.conf`.
-- **cpu.sh** / **memory.sh** / **storage.sh** - Always visible (CPU percent, memory `X/Y GB`, disk `used/total TB|GB`); label turns `ALERT_COLOR` above `CPU_ALERT_THRESHOLD` / `MEMORY_ALERT_THRESHOLD` (80%) / `STORAGE_ALERT_THRESHOLD` (90%). CPU comes from `makaron-cpu-stats` with a `ps` fallback. Disk numbers come from `makaron-storage-stats` (Finder-style, purgeable counts as free) with a `df` fallback.
-- **volume.sh** - Detects Bluetooth vs speakers via `makaron-audio-out` (Swift, `src/audio_out.swift`; falls back to `osascript` + a 60s-cached `system_profiler`), different icons. Icon-only at rest; a volume change or output-device switch lights the section in the accent color with the percent label for 3s, then eases back.
-- **update_check.sh** - `makaron_update` item: amber "Update" pill on the left next to the M mark, hidden unless the installed repo is behind its channel target (fetches every 4h and on wake); click runs `makaron-update` in Ghostty. Colors from `UPDATE_COLOR`/`UPDATE_BACKGROUND_COLOR`.
-- **dock_check.sh** - hidden `dock_check` item (10s poll, plus wake and display change) runs `makaron-dock heal`; a heal that does not clear the reserve is not retried until the Dock pid changes (`/tmp/makaron_<uid>_dock_stuck`).
-- **display_change.sh** - Invalidates display caches and reapplies layout on every display topology change; reloads SketchyBar when monitor count changes.
-
-### SketchyBar Plugin Conventions
-- `$NAME` - item name (set by SketchyBar, identifies which item to update).
-- `$INFO` - event data (e.g. volume percentage on `volume_change`).
-- Events subscribed via: `--subscribe item_name event_name`.
-- Click handlers: `click_script="aerospace workspace $sid"`.
+- **Full**: Three Finger Drag off (three finger swipes switch desktops), menu bar visible on the desktop. The Dock stays as the user set it; the panel toggles it.
+- **Stop**: Three Finger Drag on, menu bar visible on the desktop.
+- Restart Dock only via `_restart_dock`, never bare `killall Dock`: launchd may not respawn a Dock that exits 0.
 
 ---
 
@@ -203,153 +174,50 @@ curl -sL install.sh | bash
        |
    install/main.sh    # Sources all.sh, sets up PATH in .zshrc/.bashrc, chmod +x bin/
        |
-   install/all.sh     # Orchestrates mandatory + optional installs:
+   install/all.sh     # mandatory.sh -> packages.sh -> macos_settings.sh -> migrations.sh
        |
-       |-- install/mandatory.sh      # Always installed:
-       |     |-- helpers.sh
-       |     |-- makaron-conf.sh
-       |     |-- brew.sh
-       |     |-- gum, jq
-       |     |-- desktop/ (aerospace, sketchybar, fonts)
-       |     |-- terminal/ghostty.sh
-       |
-       |-- install/packages.sh       # Optional packages:
-       |     |-- Fresh install: gum UI per-app selection (2 groups)
-       |     └── Update/reinstall: installs from ~/.config/makaron/packages.conf
-       |
-       |-- macos_settings.sh
-       └── migrations.sh
+       |-- install/mandatory.sh      # helpers, makaron-conf, brew, gum, jq, fonts,
+       |                             # desktop/makaron-app.sh (helpers, certificate, build, ~/Applications, LaunchAgent),
+       |                             # terminal/ghostty.sh
+       |-- install/packages.sh       # Optional packages (gum UI on a fresh install, packages.conf after)
 ```
 
-**Key detail**: `install.sh` runs `bash "$MAKARON_PATH/install/main.sh"` from file, not piped stdin - this allows interactive `read` prompts and gum UI in install scripts.
+**Key detail**: `install.sh` runs `bash "$MAKARON_PATH/install/main.sh"` from file, not piped stdin - this allows interactive `read` prompts and gum UI in install scripts. A fresh install marks every migration done (`install/migrations.sh`), so whatever a migration sets up must also happen in the install scripts.
 
-### Mandatory vs Optional Packages
-
-**Mandatory** (always installed): Homebrew, Xcode CLT, gum, jq, AeroSpace, SketchyBar, Nerd Fonts, Ghostty.
-
-> AeroSpace **>= 0.21** is required. `install/desktop/aerospace.sh` upgrades older installs in place (`install_cask` alone skips already-installed apps).
-
-**Optional** (user selects per-app via gum UI, grouped into 2 categories):
-- Terminal Tools: btop, ffmpeg, fzf, htop, ncdu, tree
-- Development: Composer, DDEV, gh, lazydocker, lazygit, Node.js, Yarn, pnpm, fnm, Upsun CLI, Docker, pipx
-
-Selections are stored in `~/.config/makaron/packages.conf` (survives update/reinstall). Re-run with `makaron-select-packages`.
-
----
+**Optional** packages: Terminal Tools (btop, ffmpeg, fzf, htop, ncdu, tree) and Development (Composer, DDEV, gh, lazydocker, lazygit, Node.js, Yarn, pnpm, fnm, Upsun CLI, Docker, pipx). Selections live in `~/.config/makaron/packages.conf`.
 
 ## Ghostty Configuration
 
-Makaron installs Ghostty but does not manage `~/.config/ghostty`. Terminal appearance and Ghostty preferences are user-owned and stay outside the Makaron repository.
-
----
+Makaron installs Ghostty but does not manage `~/.config/ghostty`.
 
 ## Directory Structure
 
-### Repository Layout
 ```text
 makaron/
+├── app/                    # Makaron.app: src/, tests/, Info.plist, Resources/, build/test/signing/permission scripts
 ├── bin/                    # User commands (added to PATH)
-├── configs/                # Config files (symlinked to ~/.config/)
-│   ├── aerospace/
-│   ├── sketchybar/
-│   │   ├── colors.sh
-│   │   ├── sketchybarrc
-│   │   └── plugins/
-├── install/                # Installation scripts
-│   ├── all.sh              # Orchestrator: mandatory -> packages -> settings
-│   ├── mandatory.sh        # Core components (always installed)
-│   ├── packages.sh         # Optional packages: registry, gum UI, installer
-│   ├── main.sh             # Main installer (called by install.sh)
-│   ├── helpers.sh          # Helper functions
-│   ├── brew.sh             # Homebrew + CLT setup
-│   ├── desktop/            # AeroSpace, SketchyBar, fonts
-│   ├── development/        # Dev tools
-│   └── terminal/           # Terminal tools
+├── install/                # Installation scripts (desktop/makaron-app.sh, fonts, terminal, development)
 ├── migrations/             # Timestamped migration scripts
-├── src/                    # Swift source files (compiled to bin/)
+├── src/                    # Swift helpers compiled to bin/
+├── templates/              # makaron.conf.default
 ├── tests/                  # tests/run.sh + test_*.sh (throwaway HOME per file)
 └── install.sh              # Bootstrap (clone + call main.sh)
 ```
 
-### User System Layout
-```text
-$HOME/
-├── .local/share/makaron/            # Clone of repo
-├── .local/state/makaron/migrations/ # Migration state
-├── .local/state/makaron/ui-mode     # Current UI mode
-├── .config/makaron/
-│   ├── makaron.conf                 # User settings
-│   └── packages.conf                # Optional package selections
-├── .config/sketchybar -> ...        # Symlink
-└── .aerospace.toml -> ...           # Symlink
-```
+User system: `~/.local/share/makaron/` (repo), `~/Applications/Makaron.app`, `~/Library/LaunchAgents/io.github.grzegorzbartman.makaron.plist`, `~/Library/Logs/Makaron.log`, `~/.config/makaron/` (`makaron.conf`, `packages.conf`, `tiling`), `~/.local/state/makaron/` (`ui-mode`, `app-build`, `migrations/`, `defaults-snapshot/`).
 
-### Key Paths
-```bash
-MAKARON_PATH="$HOME/.local/share/makaron"
-MAKARON_MIGRATIONS_STATE_PATH="$HOME/.local/state/makaron/migrations"
-MAKARON_CONF="$HOME/.config/makaron/makaron.conf"
-MAKARON_PACKAGES_CONF="$HOME/.config/makaron/packages.conf"
-```
-
-### Development vs Installed Repo
-- **Dev repo**: your local clone - where you edit code.
-- **Installed repo**: `~/.local/share/makaron/` - separate clone, symlinked to `~/.config/`.
-
-For quick testing you can modify files directly in `~/.local/share/makaron/`, but revert those changes before running `makaron-update`.
-
----
+- **Dev repo**: your clone, where you edit code. **Installed repo**: `~/.local/share/makaron/`. Never test by editing the installed repo and then running `makaron-update`.
 
 ## User Configuration
 
-### Overview
-User-specific settings are stored outside the repo in `~/.config/makaron/makaron.conf`.
+`templates/makaron.conf.default` is copied to `~/.config/makaron/makaron.conf` on install; `install/makaron-conf.sh` regenerates it on update (template structure, user values win, unknown variables kept in "User-defined settings"). Most settings live in the panel (UserDefaults of the app). Read a conf value in Swift with `Config.setting("KEY")`, in bash by sourcing the file, always with a fallback.
 
-### How It Works
-- Template: `templates/makaron.conf.default`
-- User file: `~/.config/makaron/makaron.conf`
-- On install: template is copied to user location
-- On update: `install/makaron-conf.sh` regenerates the file from the template (structure and comments from template, user values win, unknown user variables preserved in a "User-defined settings" section)
-
-### Adding New Config Variables
-1. Add variable to `templates/makaron.conf.default`.
-2. Use in scripts: `source "$HOME/.config/makaron/makaron.conf"`.
-3. Always provide fallback: `VARIABLE="${VARIABLE:-default_value}"`.
-
-### Current Variables
 ```bash
-BATTERY_LOW_THRESHOLD=20                # Battery warning threshold (%)
-SKETCHYBAR_COMPACT_MODE=false           # Hide CPU/memory/storage on the right side
-SKETCHYBAR_HIDE_EMPTY_WORKSPACES=false  # Hide empty, non-focused workspaces in the bar
-MAKARON_LAYOUT_PROFILE=auto             # Layout profile: auto | desktop | laptop
-AEROSPACE_GAP_SIZE=12                   # Persistent gap (0-40), desktop profile
-AEROSPACE_GAP_SIZE_LAPTOP=6             # Gap for the laptop profile
-AEROSPACE_ACCORDION_PADDING=30          # Accordion inset so stacked windows peek out (0-100)
-AEROSPACE_ACCORDION_PADDING_LAPTOP=12   # Same for the laptop profile
-AEROSPACE_LAPTOP_MAX_TILES=2            # Laptop: tiles side by side before the workspace flips to accordion (0 = off)
-SKETCHYBAR_HEIGHT=40                    # Bar height (20-80); outer.top adapts
-SKETCHYBAR_HEIGHT_LAPTOP=auto           # Flat laptop bar height (20-80; auto = notch strip height, 32 without a notch)
-SKETCHYBAR_LOGO=true                    # Makaron menu (outline M mark) on the left
-STORAGE_ALERT_THRESHOLD=90              # Storage label turns alert color above this usage (%)
-CPU_ALERT_THRESHOLD=80                  # CPU label turns alert color above this usage (%)
-MEMORY_ALERT_THRESHOLD=80               # Memory label turns alert color above this usage (%)
-AEROSPACE_AUTO_DWINDLE=true             # Dwindle auto-layout for new windows
-AEROSPACE_FOCUS_FOLLOWS_MOUSE=false     # Window under the pointer gets focus (AeroSpace focus-follows-mouse)
-FLOAT_ALL_LAYOUT=cascade                # float-all (alt-shift-f) arrangement: cascade | grid
-MAKARON_CHANNEL=stable                  # Update channel: stable | edge
+STORAGE_ALERT_THRESHOLD=90
+CPU_ALERT_THRESHOLD=80
+MEMORY_ALERT_THRESHOLD=80
+MAKARON_CHANNEL=stable                  # stable | edge
 ```
-
----
-
-## User Overrides
-
-Users customize without forking via files in `~/.config/makaron/` (seeded as `*.example` by `install/makaron-conf.sh`, activated by renaming):
-- `aerospace.user.toml` - merged with `configs/aerospace/.aerospace.toml` by `bin/makaron-aerospace-generate` (bash+awk) into `~/.config/makaron/generated/aerospace.toml`; `~/.aerospace.toml` symlinks to the GENERATED file. Semantics: `key = value` (multi-line arrays/inline tables allowed, bracket balance ignores strings and comments); user keys win in named tables; user-only tables appended; user `[[on-window-detected]]` rules and the TOML 1.1 `on-window-detected = [ {...} ]` array (converted to `[[on-window-detected]]` blocks) run after the auto-dwindle catch-all but before base routing/float rules (first-match-wins = user overrides routing); `[gaps]` is base-only (protects the sed/verify contract). Malformed user file -> base-only output + `fallback` status in `~/.local/state/makaron/aerospace-generate.status`, never nonzero exit. A merged config rejected by `aerospace reload-config --dry-run --no-gui` is rolled back to `.lastgood`. Always pass `--no-gui` to `--dry-run`: without it AeroSpace pops an error dialog.
-- `colors.user.sh` - sourced at the end of `configs/sketchybar/colors.sh` (reaches sketchybarrc and all plugins).
-- `sketchybar.user.sh` - sourced in a subshell right before the final `sketchybar --update`.
-- `icons.user.sh` - defines `makaron_user_app_icon()` consulted before the built-in icon map in `plugins/aerospace.sh`.
-- Regeneration runs in: install (`install/desktop/aerospace.sh`), `makaron-update`, `makaron-reload-aerospace-sketchybar`, and `makaron-doctor --fix`. Always follow regeneration with `apply_desktop_state`.
-- `SKETCHYBAR_HEIGHT` / `SKETCHYBAR_HEIGHT_LAPTOP` (makaron.conf) feed `_get_bar_height()` in `makaron-ui-helpers`, which `sketchybarrc` sources, keeping bar height and `outer.top` in sync across profiles. `AEROSPACE_AUTO_DWINDLE=false` drops the dwindle catch-all from the generated config; `AEROSPACE_FOCUS_FOLLOWS_MOUSE` is substituted into the base `focus-follows-mouse.enabled` line (a user-file key still wins).
 
 ## Migration System
 
@@ -423,93 +291,10 @@ killall ServiceName 2>/dev/null || true
 2. Run manually, verify idempotency (run twice)
 3. Test with missing dependencies
 
-## AeroSpace + SketchyBar Integration
-
-### Critical Config
-In `configs/aerospace/.aerospace.toml`:
-
-```toml
-exec-on-workspace-change = ['/bin/bash', '-c',
-    'sketchybar --trigger aerospace_workspace_change FOCUSED_WORKSPACE=$AEROSPACE_FOCUSED_WORKSPACE PREV_WORKSPACE=$AEROSPACE_PREV_WORKSPACE'
-]
-
-on-focus-changed = ['exec-and-forget sketchybar --trigger aerospace_focus_change']
-```
-
-**Required** - without `exec-on-workspace-change`, empty workspaces won't highlight correctly. `on-focus-changed` keeps the app-icon row up to date when focus moves between windows inside the same workspace.
-
-### SketchyBar Events
-Both events are registered in `sketchybarrc`, and every `space.$sid` item subscribes to them plus `front_app_switched`:
-
-```bash
-sketchybar --add event aerospace_workspace_change
-sketchybar --add event aerospace_focus_change
-# ...
---subscribe space.$sid aerospace_workspace_change aerospace_focus_change front_app_switched
-```
-
-### Plugin Logic (`aerospace.sh`)
-The plugin uses a selective-refresh shortcut for `aerospace_workspace_change`: only the workspaces matching `$FOCUSED_WORKSPACE` and `$PREV_WORKSPACE` actually redraw. All other senders fall through to the full refresh path.
-
-```bash
-if [[ "$SENDER" == "aerospace_workspace_change" ]]; then
-  if [[ "$WORKSPACE" != "$FOCUSED_WORKSPACE" && "$WORKSPACE" != "$PREV_WORKSPACE" ]]; then
-    exit 0
-  fi
-fi
-
-if [[ -n "$MONITOR" ]]; then
-  IS_FOCUSED=$(aerospace list-workspaces --monitor "$MONITOR" --visible 2>/dev/null)
-else
-  if [[ -z "$FOCUSED_WORKSPACE" ]]; then
-    FOCUSED_WORKSPACE=$(aerospace list-workspaces --focused 2>/dev/null)
-  fi
-  IS_FOCUSED="$FOCUSED_WORKSPACE"
-fi
-```
-
-### Hiding Empty Workspaces
-`SKETCHYBAR_HIDE_EMPTY_WORKSPACES` in `makaron.conf` (default `false`) hides empty, non-focused workspaces via `drawing=off`. The focused workspace is always drawn, even when empty, so the bar never loses the user's current position.
-
-### Monitor Detection
-- Single monitor: Show all workspaces on one bar
-- Multi-monitor: Each bar shows only its assigned workspaces
-- Auto-reload on monitor connect/disconnect via `display_change.sh`
-
-### Known Issue
-`aerospace list-workspaces --focused` fails for empty workspaces - returns last non-empty workspace. Solution: Use event-driven `$FOCUSED_WORKSPACE` from callback.
-
----
-
 ## Troubleshooting
 
-### Diagnostics Tool
-Use `makaron-doctor` to check system status:
-- Reports component/service health for AeroSpace and SketchyBar
-- Verifies symlinks, configs, and UI mode state
-- `aerospace-config` runs `aerospace reload-config --dry-run --no-gui` and reports errors (stdout, nonzero exit) and warnings (stderr), e.g. typos in `aerospace.user.toml`
-- Supports `--fix` for safe repairs and `--json` for machine-readable output
-
-### Migration Not Running
-```bash
-ls ~/.local/state/makaron/migrations/  # Check if marked completed
-rm ~/.local/state/makaron/migrations/TIMESTAMP.sh  # Remove to re-run
-makaron-migrate
-```
-
-### Empty Workspaces Not Highlighting
-Check `exec-on-workspace-change` in aerospace.toml, then `aerospace reload-config`.
-
-### Wrong Workspaces After Monitor Change
-```bash
-sketchybar --reload
-```
-
-### makaron-update Fails (Entry not uptodate / Local changes)
-If update fails due to git state, re-run the install script (it re-fetches and resets to the channel target):
-
-```bash
-curl -sL https://raw.githubusercontent.com/grzegorzbartman/makaron/main/install.sh | bash
-```
-
-Then use `makaron-update` or `makaron-update -y` for future updates.
+- `makaron-doctor` / `makaron-doctor --fix` / `--json`.
+- Clicks and keys do nothing: stale Accessibility entry, `tccutil reset Accessibility io.github.grzegorzbartman.makaron`, then `makaron-ui-full`.
+- System ⌘⇥ dead after a crash: `makaron restore`.
+- Migration not running: `ls ~/.local/state/makaron/migrations/`, remove its state file, `makaron-migrate`.
+- `makaron-update` fails on git state: re-run `curl -sL https://raw.githubusercontent.com/grzegorzbartman/makaron/main/install.sh | bash`.
