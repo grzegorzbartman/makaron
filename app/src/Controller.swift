@@ -21,7 +21,7 @@ enum Command {
     case frame(FrameAction), tiling(Switch), tile(TileCommand), newTerminal, panel(PanelScreen)
 }
 
-final class Controller: PanelHost {
+final class Controller {
     private(set) var isEnabled = !UserDefaults.standard.bool(forKey: "disabled")
     let updater = Updater()
     private var displays: [Display] = []
@@ -40,6 +40,8 @@ final class Controller: PanelHost {
     private var spaces: [Space] { displays.flatMap(\.spaces) }
 
     init() {
+        panel = PanelController(host: self)
+        statusItem = StatusItem { [unowned self] in if panel.isOpen { panel.close() } else { panel.open(.windows) } }
         let workspace = NSWorkspace.shared.notificationCenter
         for name in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didHideApplicationNotification,
                      NSWorkspace.didUnhideApplicationNotification] {
@@ -84,8 +86,6 @@ final class Controller: PanelHost {
             run(bindings[index].1)
         }
         if isEnabled { switcher.start() }
-        panel = PanelController(host: self)
-        statusItem = StatusItem { [unowned self] anchor in panel.toggle(.windows, anchor: anchor) }
         updater.onChange = { [unowned self] in statusChanged() }
         NSRunningApplication.runningApplications(withBundleIdentifier: Config.aeroSpaceBundleID).forEach(quitAeroSpace)
         readStats()
@@ -102,12 +102,6 @@ final class Controller: PanelHost {
         relayout()
     }
 
-    func quit() {
-        NSApp.terminate(nil)
-    }
-
-    // MARK: PanelHost
-
     func desktopInfos() -> [DesktopInfo] {
         let current = Set(displays.map(\.current))
         return spaces.compactMap { space in
@@ -116,15 +110,9 @@ final class Controller: PanelHost {
         }
     }
 
-    func focusWindow(_ window: WindowInfo) {
-        SwitcherWindows.focus(window)
-    }
-
-    /// Focuses the window first, which switches to its desktop, then carries it to `desktop` and comes back.
     func moveWindow(_ window: WindowInfo, toDesktop desktop: Int) {
         let spaceWindow = SpaceWindow(id: window.id, pid: window.pid)
-        let userDesktop = currentSpace()?.desktop
-        let back = userDesktop == desktop ? desktop : userDesktop
+        let back = currentSpace()?.desktop
         focus(spaceWindow) { [unowned self] in move(spaceWindow, to: desktop, returnTo: back) }
     }
 
@@ -132,9 +120,7 @@ final class Controller: PanelHost {
         refresh()
     }
 
-    // MARK: Spaces
-
-    func switchTo(_ space: Space) {
+    private func switchTo(_ space: Space) {
         guard !isCurrent(space) else { return }
         if let desktop = space.desktop, Windows.switchToDesktop(desktop) { return }
         if let front = space.windows.first {
@@ -146,7 +132,7 @@ final class Controller: PanelHost {
     }
 
     // A window on another Space has no Accessibility element, and fronting its process does not switch Spaces.
-    func focus(_ window: SpaceWindow, then completion: @escaping () -> Void = {}) {
+    private func focus(_ window: SpaceWindow, then completion: @escaping () -> Void) {
         focusAfterSpaceChange?.timeout.cancel()
         focusAfterSpaceChange = nil
         guard let space = spaces.first(where: { $0.windows.contains(window) }), !isCurrent(space),
@@ -207,11 +193,11 @@ final class Controller: PanelHost {
         }
     }
 
-    func addDesktop(on screen: NSScreen? = nil) {
+    private func addDesktop() {
         guard addingDesktop == nil else { return }
         refresh()
         addingDesktop = (Set(spaces.map(\.id)), Date().addingTimeInterval(Config.newDesktopWait))
-        MissionControl.addDesktop(on: screen ?? NSScreen.main ?? NSScreen.screens[0]) { [unowned self] pressed in
+        MissionControl.addDesktop(on: NSScreen.main ?? NSScreen.screens[0]) { [unowned self] pressed in
             guard pressed else {
                 addingDesktop = nil
                 log("cannot add a desktop: Mission Control's Add Desktop button was not found")
@@ -248,7 +234,6 @@ final class Controller: PanelHost {
         return displays.first { $0.current == current.id }?.desktop(from: current, step: step)
     }
 
-    /// The current Space of the display that holds the focused window, or else the pointer.
     private func currentSpace() -> Space? {
         let current = displays.compactMap(\.currentSpace)
         if let focused = WindowFrame.focusedWindow()?.window, let space = current.first(where: { $0.windows.contains(focused) }) {
@@ -307,20 +292,18 @@ final class Controller: PanelHost {
     }
 
     private func refresh() {
-        guard isEnabled else {
-            return statusItem?.show(StatusModel(desktop: nil, layout: nil, stats: stats, hasUpdate: updater.availableUpdate != nil,
-                                                isEnabled: false)) ?? ()
+        if isEnabled {
+            displays = Spaces.snapshot()
+            let count = spaces.compactMap(\.desktop).count
+            if count != desktopCount {
+                desktopCount = count
+                Windows.turnOnDesktopShortcuts(upTo: count)
+            }
+            tiler.update(displays)
         }
-        displays = Spaces.snapshot()
-        let count = spaces.compactMap(\.desktop).count
-        if count != desktopCount {
-            desktopCount = count
-            Windows.turnOnDesktopShortcuts(upTo: count)
-        }
-        tiler.update(displays)
-        let space = currentSpace()
-        statusItem?.show(StatusModel(desktop: space?.desktop, layout: space.flatMap(tiler.layout), stats: stats,
-                                     hasUpdate: updater.availableUpdate != nil, isEnabled: true))
+        let space = isEnabled ? currentSpace() : nil
+        statusItem.show(StatusModel(desktop: space?.desktop, layout: space.flatMap(tiler.layout), stats: stats,
+                                    hasUpdate: updater.availableUpdate != nil, isEnabled: isEnabled))
     }
 
     private func readStats() {

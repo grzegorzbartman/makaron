@@ -49,7 +49,7 @@ AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), Config.axTimeout)
 let arguments = Array(CommandLine.arguments.dropFirst())
 switch arguments.first {
 case nil:
-    // Through the ~/.local/bin link, a bare `makaron` would start a second copy with its own bars.
+    // Through the ~/.local/bin link, a bare `makaron` would start a second copy.
     // Opened from Finder or Spotlight, Launch Services lists this process already, so skip our own pid.
     if Bundle.main.bundleIdentifier != Config.bundleID
         || NSRunningApplication.runningApplications(withBundleIdentifier: Config.bundleID)
@@ -86,7 +86,7 @@ for sig in [SIGTERM, SIGINT, SIGHUP] {
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
 if !AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary) {
-    log("no Accessibility permission yet: the bar shows Spaces, but clicks cannot switch windows or Spaces")
+    log("no Accessibility permission yet: tiling, desktop switching, and ⌘⇥ wait for it")
 }
 let controller = Controller()
 log("ready")

@@ -1,6 +1,5 @@
 import AppKit
 
-/// Optional numbers next to the desktop number in the menu bar. Off by default, turned on in the panel's settings.
 enum StatusSegment: String, CaseIterable {
     case cpu, memory, storage
 
@@ -22,22 +21,19 @@ enum StatusSegment: String, CaseIterable {
 }
 
 struct StatusModel: Equatable {
-    /// nil on a full-screen Space.
     let desktop: Int?
-    /// nil when the desktop does not tile.
     let layout: TileLayout?
     let stats: [Stat]
     let hasUpdate: Bool
     let isEnabled: Bool
 }
 
-/// The menu bar item: the tiling state, the desktop number, the chosen numbers, and an update arrow.
 final class StatusItem: NSObject {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-    private let onClick: (NSRect?) -> Void
+    private let onClick: () -> Void
     private var shown: StatusModel?
 
-    init(onClick: @escaping (NSRect?) -> Void) {
+    init(onClick: @escaping () -> Void) {
         self.onClick = onClick
         super.init()
         item.button?.target = self
@@ -46,14 +42,14 @@ final class StatusItem: NSObject {
         item.button?.toolTip = "Makaron (⌥Space)"
     }
 
-    @objc private func clicked() {
-        onClick(item.button?.window.map { $0.frame })
-    }
+    @objc private func clicked() { onClick() }
 
     func show(_ model: StatusModel) {
         guard model != shown else { return }
         shown = model
-        var parts: [Part] = [.symbol(StatusItem.layoutSymbol(model))]
+        let symbol = !model.isEnabled ? "pause.rectangle"
+            : model.desktop == nil ? "arrow.up.left.and.arrow.down.right.rectangle" : StatusItem.layoutSymbol(model.layout)
+        var parts: [Part] = [.symbol(symbol)]
         if let desktop = model.desktop { parts.append(.text("\(desktop)")) }
         for segment in StatusSegment.allCases where segment.isOn && model.stats.indices.contains(segment.index) {
             parts += [.gap, .symbol(segment.symbol), .text(model.stats[segment.index].text)]
@@ -63,10 +59,8 @@ final class StatusItem: NSObject {
         item.button?.setAccessibilityLabel(model.desktop.map { "Makaron, desktop \($0)" } ?? "Makaron")
     }
 
-    static func layoutSymbol(_ model: StatusModel) -> String {
-        guard model.isEnabled else { return "pause.rectangle" }
-        guard model.desktop != nil else { return "arrow.up.left.and.arrow.down.right.rectangle" }
-        return switch model.layout {
+    static func layoutSymbol(_ layout: TileLayout?) -> String {
+        switch layout {
         case .dwindle: "rectangle.split.2x1.fill"
         case .accordion: "rectangle.stack.fill"
         case nil: "macwindow"

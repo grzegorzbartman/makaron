@@ -166,8 +166,6 @@ final class Tiler {
         NSScreen.screens.first { $0.uuid == display.uuid } ?? NSScreen.screens[0]
     }
 
-    // MARK: Window events
-
     private static let notifications = [
         kAXWindowCreatedNotification, kAXUIElementDestroyedNotification, kAXWindowMiniaturizedNotification,
         kAXWindowDeminiaturizedNotification, kAXFocusedWindowChangedNotification, kAXWindowMovedNotification,

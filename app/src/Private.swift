@@ -62,31 +62,6 @@ func frontWindow(_ wid: CGWindowID, of pid: pid_t) {
     }
 }
 
-@_silgen_name("SLSSpaceCreate")
-func SLSSpaceCreate(_ cid: CGSConnectionID, _ one: Int32, _ zero: Int32) -> Int32
-
-@_silgen_name("SLSSpaceSetAbsoluteLevel") @discardableResult
-func SLSSpaceSetAbsoluteLevel(_ cid: CGSConnectionID, _ sid: Int32, _ level: Int32) -> CGError
-
-@_silgen_name("SLSShowSpaces") @discardableResult
-func SLSShowSpaces(_ cid: CGSConnectionID, _ spaces: CFArray) -> CGError
-
-@_silgen_name("SLSSpaceAddWindowsAndRemoveFromSpaces") @discardableResult
-func SLSSpaceAddWindowsAndRemoveFromSpaces(_ cid: CGSConnectionID, _ sid: Int32, _ windows: CFArray, _ mask: Int32) -> CGError
-
-private var stickySpace: Int32 = 0
-
-// A window in a Space of its own at absolute level 0 stays still while macOS animates a Space switch, like the
-// Dock (SketchyBar's sticky bar). A window that only joins all Spaces slides along.
-func makeSticky(_ windowNumber: Int) {
-    if stickySpace == 0 {
-        stickySpace = SLSSpaceCreate(cgsConnection, 1, 0)
-        SLSSpaceSetAbsoluteLevel(cgsConnection, stickySpace, 0)
-        SLSShowSpaces(cgsConnection, [stickySpace] as CFArray)
-    }
-    SLSSpaceAddWindowsAndRemoveFromSpaces(cgsConnection, stickySpace, [windowNumber] as CFArray, 0x7)
-}
-
 // Mac Mouse Fix sets the Mission Control shortcuts the same way. The change applies at once and lasts until
 // logout, so the preferences are written too.
 @_silgen_name("CGSSetSymbolicHotKeyValue") @discardableResult

@@ -3,7 +3,6 @@ import AppKit
 struct Stat: Equatable {
     let text: String
     let isHigh: Bool
-    /// 0...1, the share used.
     let fraction: Double
 }
 

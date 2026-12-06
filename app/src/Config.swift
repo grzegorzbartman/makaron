@@ -7,7 +7,6 @@ private func unit(_ x: CGFloat, _ y: CGFloat, _ width: CGFloat, _ height: CGFloa
 }
 
 enum Config {
-    // ⌥1 to ⌥9 switch to desktops 1 to 9, ⌥0 to desktop 10.
     static let desktopKeys = [kVK_ANSI_1, kVK_ANSI_2, kVK_ANSI_3, kVK_ANSI_4, kVK_ANSI_5,
                               kVK_ANSI_6, kVK_ANSI_7, kVK_ANSI_8, kVK_ANSI_9, kVK_ANSI_0]
     static let controlOption = controlKey | optionKey
@@ -36,7 +35,6 @@ enum Config {
         FrameAction(name: "Top Left", frame: unit(0, 0, 1 / 2, 1 / 2), combo: KeyCombo(key: kVK_ANSI_R, modifiers: controlOption)),
         FrameAction(name: "Bottom Left", frame: unit(0, 1 / 2, 1 / 2, 1 / 2), combo: KeyCombo(key: kVK_ANSI_F, modifiers: controlOption)),
     ]
-    // ⌥ with a, c, e, l, n, o, s, x, or z types a Polish letter and is never bound.
     static let tilingKeys: [(KeyCombo, Command)] = [
         (KeyCombo(key: kVK_LeftArrow, modifiers: controlOption), .tile(.focus(.left))),
         (KeyCombo(key: kVK_RightArrow, modifiers: controlOption), .tile(.focus(.right))),
@@ -140,9 +138,6 @@ extension Config {
         static let toastTime: TimeInterval = 1.8
         static let reloadDelay: TimeInterval = 0.35
         static let pageStep = 8
-        static let anchorGap: CGFloat = 6
-        /// Opened with the keyboard, the panel's top sits this far down the screen, like Spotlight.
-        static let topShare: CGFloat = 0.16
     }
 
     /// The ⌘⇥ switcher, sized like AltTab's "Titles" style at size "Small".
@@ -175,13 +170,12 @@ enum SwitcherSetting: String, CaseIterable {
 
     var title: String {
         switch self {
-        case .showAllSpaces: "⌘⇥: Show Windows from All Desktops"
-        case .showMinimizedWindows: "⌘⇥: Show Minimized Windows"
-        case .showWindowlessApps: "⌘⇥: Show Apps Without Windows"
+        case .showAllSpaces: "Show Windows from All Desktops"
+        case .showMinimizedWindows: "Show Minimized Windows"
+        case .showWindowlessApps: "Show Apps Without Windows"
         }
     }
 
-    /// ⌘⇥ lists every desktop unless the user turns it off.
     var isOn: Bool {
         get { UserDefaults.standard.object(forKey: rawValue) as? Bool ?? (self == .showAllSpaces) }
         nonmutating set { UserDefaults.standard.set(newValue, forKey: rawValue) }

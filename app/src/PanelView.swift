@@ -24,6 +24,14 @@ struct PanelView: View {
 
     private var header: some View {
         HStack(spacing: 10) {
+            HStack(spacing: 6) {
+                if let mark = Bundle.main.image(forResource: "makaron-m") {
+                    Image(nsImage: mark).renderingMode(.template).resizable().aspectRatio(contentMode: .fit).frame(height: 16)
+                }
+                Text("Makaron").font(.system(size: 13, weight: .semibold))
+            }
+            .foregroundStyle(.primary)
+            Divider().frame(height: 20)
             Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
             HStack(spacing: 1) {
                 if model.query.isEmpty {
@@ -175,9 +183,7 @@ private struct Sidebar: View {
                         VStack(spacing: 3) {
                             HStack(spacing: 4) {
                                 Text("\(desktop.number)").font(.system(size: 13, weight: .semibold)).monospacedDigit()
-                                Image(systemName: StatusItem.layoutSymbol(StatusModel(desktop: desktop.number, layout: desktop.layout, stats: [],
-                                                                                      hasUpdate: false, isEnabled: true)))
-                                    .font(.system(size: 10))
+                                Image(systemName: StatusItem.layoutSymbol(desktop.layout)).font(.system(size: 10))
                             }
                             Text(desktop.windowCount == 1 ? "1 window" : "\(desktop.windowCount) windows")
                                 .font(.system(size: 10)).foregroundStyle(.secondary)

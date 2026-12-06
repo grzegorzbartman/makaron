@@ -1,6 +1,5 @@
 import AppKit
 
-/// The update check for the installed checkout, and the scripts that the panel runs in a terminal.
 final class Updater {
     enum Status: Equatable {
         case checking, upToDate, available(String), devBuild, unreachable
@@ -10,7 +9,6 @@ final class Updater {
     var onChange: () -> Void = {}
     private var checking = false
 
-    /// The release tag, or `main` on the edge channel, when the installed checkout is behind it.
     var availableUpdate: String? { if case .available(let target) = status { target } else { nil } }
 
     var summary: String {
@@ -82,9 +80,8 @@ final class Updater {
         return String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    static func script(_ name: String) -> String { Config.checkout.appendingPathComponent("bin/\(name)").path }
+    private static func script(_ name: String) -> String { Config.checkout.appendingPathComponent("bin/\(name)").path }
 
-    /// A new Ghostty window, the Makaron terminal; Terminal when Ghostty is missing.
     private static func runInTerminal(_ command: String...) {
         if let ghostty = NSWorkspace.shared.urlForApplication(withBundleIdentifier: Config.ghosttyBundleID) {
             let configuration = NSWorkspace.OpenConfiguration()

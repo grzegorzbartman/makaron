@@ -156,7 +156,5 @@ expect(Fuzzy.score("zolw", in: "Żółw w Safari") != nil, "search: Polish lette
 expect(Fuzzy.score("sfr", in: "Safari") != nil && Fuzzy.score("xyz", in: "Safari") == nil, "search: letters in order match, others do not")
 expect(Fuzzy.score("desk 3", in: "Mail desktop 3") != nil && Fuzzy.score("desk 4", in: "Mail desktop 3") == nil, "search: every word must match")
 expect(Fuzzy.score("term", in: "New Terminal Window")! > Fuzzy.score("term", in: "Determine")!, "search: a word start ranks first")
-expect(StatusItem.layoutSymbol(StatusModel(desktop: 2, layout: .dwindle, stats: [], hasUpdate: false, isEnabled: true))
-       != StatusItem.layoutSymbol(StatusModel(desktop: 2, layout: nil, stats: [], hasUpdate: false, isEnabled: true)),
-       "the menu bar item shows whether the desktop tiles")
+expect(StatusItem.layoutSymbol(.dwindle) != StatusItem.layoutSymbol(nil), "the menu bar item shows whether the desktop tiles")
 exit(failures == 0 ? 0 : 1)

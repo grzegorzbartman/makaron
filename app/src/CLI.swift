@@ -28,10 +28,6 @@ enum CLI {
     Exit status 0 means that the command was sent. ~/Library/Logs/Makaron.log shows what the app did.
     """
 
-    static var frameNames: [String] {
-        Config.frameActions.map { $0.name.lowercased().replacingOccurrences(of: " ", with: "-") }
-    }
-
     static func send(_ arguments: [String]) -> Int32 {
         guard Command(arguments: arguments) != nil else {
             FileHandle.standardError.write(Data((usage + "\n").utf8))
@@ -63,7 +59,9 @@ extension Command {
         case ("move-to-desktop", "next"): (command, length) = (.moveToAdjacentDesktop(1), 2)
         case ("move-to-desktop", "previous"): (command, length) = (.moveToAdjacentDesktop(-1), 2)
         case ("move-to-desktop", _): (command, length) = (Int(second).map(Command.moveToDesktop), 2)
-        case ("frame", _): (command, length) = (CLI.frameNames.firstIndex(of: second).map { .frame(Config.frameActions[$0]) }, 2)
+        case ("frame", _):
+            let action = Config.frameActions.first { $0.name.lowercased().replacingOccurrences(of: " ", with: "-") == second }
+            (command, length) = (action.map(Command.frame), 2)
         case ("tile", "on"): (command, length) = (.tiling(.on), 2)
         case ("tile", "off"): (command, length) = (.tiling(.off), 2)
         case ("tile", "toggle"): (command, length) = (.tiling(.toggle), 2)
@@ -94,7 +92,6 @@ struct Shortcut: Equatable {
     let title: String
 }
 
-/// The overlay that makaron-help shows, built from the same tables the app registers.
 enum Shortcuts {
     static func all() -> [Shortcut] {
         let option = label(modifiers: optionKey)
@@ -146,7 +143,6 @@ enum Shortcuts {
         ("Balance sizes", { if case .tile(.balance) = $0 { true } else { false } }),
     ]
 
-    /// Combos with equal modifiers share one modifier chip: ⌃⌥ ← → ↑ ↓.
     private static func row(_ section: String, _ combos: [KeyCombo], _ title: String) -> Shortcut {
         var keys: [String] = []
         var last: Int?
@@ -158,11 +154,11 @@ enum Shortcuts {
         return Shortcut(section: section, keys: keys, title: title)
     }
 
-    static func label(modifiers: Int) -> [String] {
+    private static func label(modifiers: Int) -> [String] {
         [(controlKey, "⌃"), (optionKey, "⌥"), (shiftKey, "⇧"), (cmdKey, "⌘")].filter { modifiers & $0.0 != 0 }.map(\.1)
     }
 
-    static func label(key: Int) -> String {
+    private static func label(key: Int) -> String {
         let names: [Int: String] = [
             kVK_Return: "↩", kVK_Space: "Space", kVK_LeftArrow: "←", kVK_RightArrow: "→", kVK_UpArrow: "↑", kVK_DownArrow: "↓", kVK_Tab: "⇥",
             kVK_ANSI_Grave: "`", kVK_ANSI_Slash: "/", kVK_ANSI_Comma: ",", kVK_ANSI_Minus: "−", kVK_ANSI_Equal: "=",

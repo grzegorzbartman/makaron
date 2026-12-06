@@ -37,19 +37,6 @@ struct PanelRow: Identifiable {
     var searchText: String { "\(title) \(subtitle) \(badge ?? "") \(keywords)" }
 }
 
-/// What the panel needs from the controller.
-protocol PanelHost: AnyObject {
-    var isEnabled: Bool { get }
-    var updater: Updater { get }
-    func desktopInfos() -> [DesktopInfo]
-    func run(_ command: Command)
-    func focusWindow(_ window: WindowInfo)
-    func moveWindow(_ window: WindowInfo, toDesktop desktop: Int)
-    func setEnabled(_ enabled: Bool)
-    func statusChanged()
-    func quit()
-}
-
 @Observable final class PanelModel {
     var screen = PanelScreen.windows
     var query = ""
@@ -66,8 +53,6 @@ protocol PanelHost: AnyObject {
     var selectedRow: PanelRow? { rows.first { $0.id == selectedID } }
 }
 
-/// Case- and accent-insensitive search: every word of the query must match, as a substring (best at a word start)
-/// or as letters in order.
 enum Fuzzy {
     static func score(_ query: String, in text: String) -> Int? {
         let haystack = normalize(text)
@@ -100,18 +85,17 @@ enum Fuzzy {
     }
 }
 
-/// The Makaron panel: windows on every desktop, actions, system numbers, settings, and the shortcut list, all
-/// driven from the keyboard. It is a non-activating panel, so the app the user came from keeps its focused window.
+// A non-activating panel, so the app the user came from keeps its focused window.
 final class PanelController: NSObject, NSWindowDelegate {
     let model = PanelModel()
     private let panel: KeyPanel
-    private unowned let host: PanelHost
+    private unowned let host: Controller
     private var windows: [WindowInfo] = []
     private var monitor: Any?
     private var timer: Timer?
     private var toastWork: DispatchWorkItem?
 
-    init(host: PanelHost) {
+    init(host: Controller) {
         self.host = host
         panel = KeyPanel(contentRect: NSRect(x: 0, y: 0, width: Config.Panel.width, height: Config.Panel.height),
                          styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
@@ -144,21 +128,20 @@ final class PanelController: NSObject, NSWindowDelegate {
 
     var isOpen: Bool { panel.isVisible }
 
-    /// A second press of the same key, or a click on the menu bar item, closes the panel.
-    func toggle(_ screen: PanelScreen, anchor: NSRect? = nil) {
-        if isOpen && (model.screen == screen || anchor != nil) { return close() }
-        open(screen, anchor: anchor)
+    func toggle(_ screen: PanelScreen) {
+        if isOpen && model.screen == screen { return close() }
+        open(screen)
     }
 
-    func open(_ screen: PanelScreen, anchor: NSRect? = nil) {
+    func open(_ screen: PanelScreen) {
         model.screen = screen
         model.query = ""
         model.toast = nil
         model.cpuHistory = []
         reload(windowsToo: true)
-        selectDefault()
+        selectPreviousWindow()
         refreshStats()
-        place(anchor: anchor)
+        place()
         panel.makeKeyAndOrderFront(nil)
         panel.invalidateShadow()
         monitor = monitor ?? NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [unowned self] event in
@@ -180,8 +163,6 @@ final class PanelController: NSObject, NSWindowDelegate {
 
     func windowDidResignKey(_ notification: Notification) { close() }
 
-    // MARK: Rows
-
     private func reload(windowsToo: Bool) {
         model.desktops = host.desktopInfos()
         if windowsToo { windows = SwitcherWindows.list(ListOptions(allSpaces: true, minimized: true, windowless: false)) }
@@ -193,7 +174,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     private func rebuild() {
         let previous = model.selectedID
         let all: [PanelRow] = switch model.screen {
-        case .windows: model.query.isEmpty ? groupedWindowRows() + actionRows() : windowRows(badged: true) + actionRows()
+        case .windows: (model.query.isEmpty ? groupedWindowRows() : windows.map { windowRow($0, badged: true) }) + actionRows()
         case .settings: settingRows()
         case .keys: keyRows()
         }
@@ -210,8 +191,7 @@ final class PanelController: NSObject, NSWindowDelegate {
             .map(\.element.0)
     }
 
-    // With an empty query ↩ goes back to the window used before the current one, like a quick ⌘⇥.
-    private func selectDefault() {
+    private func selectPreviousWindow() {
         guard model.screen == .windows, let index = SwitcherWindows.previousWindowIndex(in: windows) else { return }
         model.selectedID = windowRow(windows[index]).id
     }
@@ -237,8 +217,6 @@ final class PanelController: NSObject, NSWindowDelegate {
         }
         return rows
     }
-
-    private func windowRows(badged: Bool) -> [PanelRow] { windows.map { windowRow($0, badged: badged) } }
 
     private func windowRow(_ window: WindowInfo, badged: Bool = false) -> PanelRow {
         let badge = window.kind == .minimized ? "Minimized" : badged ? window.desktop.map { "Desktop \($0)" } : nil
@@ -303,15 +281,14 @@ final class PanelController: NSObject, NSWindowDelegate {
         if let update = host.updater.availableUpdate {
             add("update", "Update Makaron to \(update)", "arrow.down.circle", keywords: "upgrade") { Updater.runUpdate() }
         } else {
-            add("check", "Check for Updates", "arrow.triangle.2.circlepath", keywords: "update upgrade", closes: false) { [unowned self] in
-                host.updater.check()
-                showToast("Checking for updates…")
+            add("check", "Check for Updates", "arrow.triangle.2.circlepath", keywords: "update upgrade", closes: false) {
+                [unowned self] in checkForUpdates()
             }
         }
         add("doctor", "Run Makaron Doctor", "stethoscope", keywords: "health check fix") { Updater.runDoctor() }
         add("settings", "Settings", "gearshape", ["⌘", ","], keywords: "preferences options", closes: false) { [unowned self] in show(.settings) }
         add("keys", "Keyboard Shortcuts", "keyboard", ["?"], keywords: "help keys cheat sheet", closes: false) { [unowned self] in show(.keys) }
-        add("quit", "Quit Makaron", "power", keywords: "exit stop") { host.quit() }
+        add("quit", "Quit Makaron", "power", keywords: "exit stop") { NSApp.terminate(nil) }
         return rows
     }
 
@@ -331,7 +308,7 @@ final class PanelController: NSObject, NSWindowDelegate {
         }
         header("⌘⇥ Window Switcher")
         for setting in SwitcherSetting.allCases {
-            toggle(setting.rawValue, setting.title.replacingOccurrences(of: "⌘⇥: ", with: ""), "In the ⌘⇥ list", setting.isOn) {
+            toggle(setting.rawValue, setting.title, "In the ⌘⇥ list", setting.isOn) {
                 setting.isOn.toggle()
             }
         }
@@ -349,10 +326,10 @@ final class PanelController: NSObject, NSWindowDelegate {
             host.setEnabled(!host.isEnabled)
         }
         rows.append(PanelRow(id: "setting-update", kind: .action(closes: false) { [unowned self] in
-            if host.updater.availableUpdate != nil { close(); Updater.runUpdate() } else { host.updater.check(); showToast("Checking for updates…") }
+            if host.updater.availableUpdate != nil { close(); Updater.runUpdate() } else { checkForUpdates() }
         }, title: host.updater.availableUpdate.map { "Update to \($0)" } ?? "Check for Updates", subtitle: model.updateSummary,
                              symbol: "arrow.down.circle"))
-        rows.append(PanelRow(id: "setting-quit", kind: .action(closes: true) { host.quit() }, title: "Quit Makaron", symbol: "power"))
+        rows.append(PanelRow(id: "setting-quit", kind: .action(closes: true) { NSApp.terminate(nil) }, title: "Quit Makaron", symbol: "power"))
         return rows
     }
 
@@ -369,8 +346,6 @@ final class PanelController: NSObject, NSWindowDelegate {
         }
         return rows
     }
-
-    // MARK: Actions
 
     func show(_ screen: PanelScreen) {
         model.screen = screen
@@ -396,7 +371,7 @@ final class PanelController: NSObject, NSWindowDelegate {
             if secondary, let current = model.desktops.first(where: \.isCurrent), window.desktop != current.number {
                 host.moveWindow(window, toDesktop: current.number)
             } else {
-                host.focusWindow(window)
+                SwitcherWindows.focus(window)
             }
         case .action(let closes, let run):
             if closes { close() }
@@ -422,9 +397,13 @@ final class PanelController: NSObject, NSWindowDelegate {
         showToast(hidden ? "The Dock hides automatically" : "The Dock stays visible")
     }
 
+    private func checkForUpdates() {
+        host.updater.check()
+        showToast("Checking for updates…")
+    }
+
     private func windowAction(_ action: (WindowInfo) -> String?) {
-        guard case .window(let window)? = model.selectedRow?.kind else { return NSSound.beep() }
-        guard let message = action(window) else { return NSSound.beep() }
+        guard case .window(let window)? = model.selectedRow?.kind, let message = action(window) else { return NSSound.beep() }
         showToast(message)
         DispatchQueue.main.asyncAfter(deadline: .now() + Config.Panel.reloadDelay) { [weak self] in
             guard let self, isOpen else { return }
@@ -476,8 +455,6 @@ final class PanelController: NSObject, NSWindowDelegate {
         let index = selectable.firstIndex { $0.id == model.selectedID } ?? (step > 0 ? -1 : selectable.count)
         model.selectedID = selectable[min(max(index + step, 0), selectable.count - 1)].id
     }
-
-    // MARK: Keyboard
 
     private func handle(_ event: NSEvent) -> Bool {
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
@@ -531,29 +508,21 @@ final class PanelController: NSObject, NSWindowDelegate {
         return true
     }
 
-    private func place(anchor: NSRect?) {
-        let size = NSSize(width: Config.Panel.width, height: Config.Panel.height)
+    private func place() {
         let pointer = NSEvent.mouseLocation
-        let screen = NSScreen.screens.first { $0.frame.contains(anchor.map { NSPoint(x: $0.midX, y: $0.midY) } ?? pointer) }
-            ?? NSScreen.main ?? NSScreen.screens[0]
-        let visible = screen.visibleFrame
-        var origin = NSPoint(x: visible.midX - size.width / 2, y: visible.maxY - visible.height * Config.Panel.topShare - size.height)
-        if let anchor {
-            origin = NSPoint(x: anchor.midX - size.width / 2, y: anchor.minY - Config.Panel.anchorGap - size.height)
-        }
-        origin.x = min(max(origin.x, visible.minX + Config.Panel.anchorGap), visible.maxX - size.width - Config.Panel.anchorGap)
-        origin.y = max(origin.y, visible.minY + Config.Panel.anchorGap)
-        panel.setFrame(NSRect(origin: origin, size: size), display: true)
+        let visible = (NSScreen.screens.first { $0.frame.contains(pointer) } ?? NSScreen.main ?? NSScreen.screens[0]).visibleFrame
+        let size = NSSize(width: Config.Panel.width, height: Config.Panel.height)
+        panel.setFrame(NSRect(origin: NSPoint(x: visible.midX - size.width / 2, y: visible.midY - size.height / 2), size: size), display: true)
     }
 }
 
-/// A borderless panel that takes the keyboard without activating Makaron, like Spotlight.
+// A borderless panel cannot become key unless it says so.
 final class KeyPanel: NSPanel {
     override var canBecomeKey: Bool { true }
 }
 
 private enum Keys {
     static let returnKey = 36, enter = 76, tab = 48, space = 49, delete = 51, escape = 53
-    static let left = 123, right = 124, down = 125, up = 126, pageUp = 116, pageDown = 121, home = 115, end = 119
+    static let down = 125, up = 126, pageUp = 116, pageDown = 121, home = 115, end = 119
     static let w = 13, t = 17, q = 12, m = 46, n = 45, j = 38, k = 40, p = 35, comma = 43, slash = 44
 }
