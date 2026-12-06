@@ -9,7 +9,7 @@
 
 <p align="center">
 A keyboard-driven macOS setup: native macOS desktops with tiling where you want it,<br>
-one keyboard panel for every window and action, the Ghostty terminal, and developer tools.
+one keyboard panel for every window and action, and the Ghostty terminal.
 </p>
 
 > **Why "Makaron"?** The name is the Polish word for "pasta", and it starts like "Mac".
@@ -22,7 +22,6 @@ one keyboard panel for every window and action, the Ghostty terminal, and develo
 ## Who it is for
 
 - Keyboard-driven workers who switch desktops, find windows, and tile them without the mouse.
-- People who want macOS desktops without an extra bar. Makaron adds one small menu bar item.
 - People who want a small install. Makaron adds Homebrew, Ghostty, gum, and jq, and nothing else.
 
 ## Requirements
@@ -52,7 +51,7 @@ macOS asks two questions the first time:
 
 ### Makaron.app
 
-The installer builds Makaron.app from the source in `app/` on your Mac, signs it with a local certificate, and starts it with a LaunchAgent. It uses the desktops that macOS already has in Mission Control. It needs only the Accessibility permission.
+The installer builds Makaron.app from the source in `app/` on your Mac, signs it with a local certificate, and adds a LaunchAgent. `makaron-ui-full` starts the app, and the LaunchAgent starts it at every login. It uses the desktops that macOS already has in Mission Control. It needs only the Accessibility permission.
 
 - **Menu bar item.** Shows the current desktop's name, or its number, and whether the desktop tiles. It can also show CPU, memory, and storage.
 - **Makaron panel.** Opens with `⌥Space` or a click on the menu bar item. See [The Makaron panel](#the-makaron-panel).
@@ -72,10 +71,18 @@ Makaron installs no other packages. Install the tools you want with Homebrew.
 
 ### System settings
 
-- The Dock hides automatically and animates fast. Press `⌥Space` and choose **Show the Dock** to keep it visible.
-- Desktops keep their order, so `⌥1` always goes to the same desktop.
-- Each display has its own desktops.
-- Your settings live in `~/.config/makaron/makaron.conf`. Migrations update existing installs safely.
+The installer changes these macOS settings. `makaron-uninstall` puts back the values that it saved before the change.
+
+- **Dock.** Hides automatically, with no delay and fast animations. Press `⌥Space` and choose **Show the Dock** to keep it visible. Pinned apps stay as they are.
+- **Desktops.** Keep their order, so `⌥1` always goes to the same desktop. Each display has its own desktops.
+- **Menu bar.** Visible on the desktop and hidden in full screen, because the Makaron item lives there.
+- **Trackpad.** Tap to click. `makaron-ui-full` turns off Three Finger Drag, so three finger swipes switch desktops.
+- **Keyboard and text.** Faster key repeat. No autocorrect, no automatic capitals, no smart quotes or dashes, and no accent popup when you hold a key.
+- **Finder.** List view, hidden files shown, path bar and status bar, folders first, new windows open your home folder, search the current folder. The `~/Library` folder is visible.
+- **Screenshots.** PNG without the window shadow, saved to `~/Desktop/Screenshots`.
+- **Other.** No warning when you open a downloaded app for the first time (`LSQuarantine`). No `.DS_Store` files on network and USB drives. Expanded save and print dialogs. New documents save to your Mac, not to iCloud. Reduce transparency is on. Apple Intelligence is off.
+
+Your Makaron settings live in `~/.config/makaron/makaron.conf`. Migrations update existing installs.
 
 ## The Makaron panel
 
