@@ -303,6 +303,8 @@ private struct KeyChips: View {
             ForEach(Array(keys.enumerated()), id: \.offset) { _, key in
                 Text(key)
                     .font(.system(size: 10.5, weight: .medium))
+                    .lineLimit(1)
+                    .fixedSize()
                     .padding(.horizontal, 4)
                     .frame(minWidth: 18, minHeight: 18)
                     .background(RoundedRectangle(cornerRadius: 4).fill(Color.primary.opacity(0.09)))

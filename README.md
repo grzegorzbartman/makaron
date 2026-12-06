@@ -14,6 +14,8 @@ one keyboard panel for every window and action, the Ghostty terminal, and develo
 
 > **Why "Makaron"?** The name is the Polish word for "pasta", and it starts like "Mac".
 
+![The Makaron panel: windows grouped by desktop on the left, desktops and system numbers on the right, key hints at the bottom](docs/images/makaron-panel.png)
+
 > [!TIP]
 > Press `⌥Space` anywhere. The Makaron panel lists every window on every desktop, the actions, and your system numbers. Type to find a window, press `↩` to go there, and press `?` for all shortcuts.
 
