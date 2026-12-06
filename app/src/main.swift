@@ -94,6 +94,5 @@ if !NSRunningApplication.runningApplications(withBundleIdentifier: "bobko.aerosp
     log("AeroSpace is running: it keeps every window on one macOS Space, so the bar shows a single desktop")
 }
 let controller = Controller()
-let menu = Menu(controller: controller)
 log("ready")
 app.run()

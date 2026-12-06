@@ -8,6 +8,7 @@ struct BarModel: Equatable {
     let badges: [String: String]
     let launcherHasBadge: Bool
     let minimized: [MinimizedWindow]
+    let update: String?
 }
 
 final class Bar {
@@ -21,6 +22,8 @@ final class Bar {
     private let windowsButton: IconView
     private let separator = NSBox()
     private let statsView = StatsView()
+    private let statusView = StatusView()
+    private let logo: IconView
     private let cornerLine = NSBox()
     private let trailing: [NSView]
     private unowned let controller: Controller
@@ -47,13 +50,16 @@ final class Bar {
         windowsButton = IconView(image: Bar.symbol(Config.windowsSymbol), label: { "Windows" }) { [unowned controller] view in
             controller.showWindowMenu(from: view)
         }
+        logo = IconView(image: Bar.logoImage(), label: { "Makaron: click for shortcuts, right-click for the menu" },
+                        rightClick: { [unowned controller] view in controller.showMakaronMenu(from: view) }) { _ in Menu.showShortcuts() }
         cornerLine.boxType = .separator
         cornerLine.widthAnchor.constraint(equalToConstant: 1).isActive = true
         cornerLine.heightAnchor.constraint(equalToConstant: Config.barHeight).isActive = true
         trailing = [
-            statsView,
             IconView(image: Bar.symbol(Config.trashSymbol), label: { "Trash" }) { _ in NSWorkspace.shared.open(trash) },
             windowsButton,
+            statsView,
+            statusView,
             cornerLine,
             missionControl,
         ]
@@ -95,6 +101,10 @@ final class Bar {
 
     func showStats(_ stats: [Stat]) { statsView.show(stats) }
 
+    func showStatus(clock: String, battery: Battery?, wifi: Bool) { statusView.show(clock: clock, battery: battery, wifi: wifi) }
+
+    func showVolume(_ output: VolumeOutput, highlighted: Bool) { statusView.show(volume: output, highlighted: highlighted) }
+
     func show(_ model: BarModel) {
         guard model != shown else { return }
         shown = model
@@ -124,13 +134,31 @@ final class Bar {
         }
         row.setViews(minimized + trailing, in: .trailing)
         minimized.last.map { row.setCustomSpacing(Config.statsGap, after: $0) }
-        row.setCustomSpacing(Config.statsGap, after: statsView)
         row.setCustomSpacing(Config.statsGap, after: windowsButton)
+        row.setCustomSpacing(Config.statsGap, after: statsView)
+        row.setCustomSpacing(Config.statsGap, after: statusView)
         row.setCustomSpacing(0, after: cornerLine)
-        row.setViews([appsButton, favoritesButton] + sticky + [separator] + spaces + [newDesktop], in: .leading)
+        let update = model.update.map { target in UpdatePill(label: "Update to \(target)") { Menu.runUpdate() } }
+        var leading: [NSView] = [logo]
+        if let update { leading.append(update) }
+        leading += [appsButton, favoritesButton] as [NSView]
+        leading += sticky as [NSView]
+        leading.append(separator)
+        leading += spaces as [NSView]
+        leading.append(newDesktop)
+        row.setViews(leading, in: .leading)
+        row.setCustomSpacing(Config.groupSpacing, after: update ?? logo)
         row.setCustomSpacing(Config.groupSpacing, after: sticky.last ?? favoritesButton)
         row.setCustomSpacing(Config.groupSpacing, after: separator)
         spaces.forEach { row.setCustomSpacing(Config.spaceSpacing, after: $0) }
+    }
+
+    // The outline M, drawn in the label color for light and dark mode.
+    static func logoImage() -> NSImage {
+        guard let image = Bundle.main.image(forResource: Config.logoResource) else { return symbol("m.square") }
+        image.size = NSSize(width: Config.logoSize, height: Config.logoSize)
+        image.isTemplate = true
+        return image
     }
 
     static func symbol(_ name: String, size: CGFloat = Config.favoritesSymbolSize, color: NSColor = .labelColor) -> NSImage {
@@ -255,6 +283,35 @@ final class IconView: NSView {
         NSColor.systemRed.setFill()
         NSBezierPath(roundedRect: rect, xRadius: Config.badgeHeight / 2, yRadius: Config.badgeHeight / 2).fill()
         (text as NSString).draw(at: NSPoint(x: rect.midX - size.width / 2, y: rect.midY - size.height / 2), withAttributes: attributes)
+    }
+}
+
+/// The amber pill next to the M mark, shown while an update is available.
+final class UpdatePill: NSView {
+    private let text: NSAttributedString
+    private let onClick: () -> Void
+
+    init(label: String, onClick: @escaping () -> Void) {
+        text = NSAttributedString(string: label, attributes: [
+            .font: NSFont.systemFont(ofSize: Config.updatePillFontSize, weight: .semibold), .foregroundColor: Config.updatePillTextColor,
+        ])
+        self.onClick = onClick
+        super.init(frame: .zero)
+        widthAnchor.constraint(equalToConstant: ceil(text.size().width) + 2 * Config.updatePillPadding).isActive = true
+        heightAnchor.constraint(equalToConstant: Config.updatePillHeight).isActive = true
+        toolTip = "Run makaron-update"
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override func mouseDown(with event: NSEvent) { onClick() }
+
+    override func draw(_ dirtyRect: NSRect) {
+        Config.updatePillColor.setFill()
+        NSBezierPath(roundedRect: bounds, xRadius: bounds.height / 2, yRadius: bounds.height / 2).fill()
+        let size = text.size()
+        text.draw(at: NSPoint(x: bounds.midX - size.width / 2, y: bounds.midY - size.height / 2))
     }
 }
 

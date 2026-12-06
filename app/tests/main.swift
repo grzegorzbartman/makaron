@@ -165,4 +165,10 @@ expect(Apps.launchers(pinned: [appA], sticky: [appB], displays: []).sticky.isEmp
 Windows.turnOnDesktopShortcuts(upTo: 0)
 expect(true, "no desktops turns on no shortcuts and does not trap")
 
+
+let conf = "# comment\nMAKARON_CHANNEL=stable\nBATTERY_LOW_THRESHOLD=20 # warn\nMAKARON_CHANNEL=\"edge\"  # user value\n"
+expect(Config.setting("MAKARON_CHANNEL", in: conf) == "edge", "makaron.conf: the last assignment wins, quotes and comments drop")
+expect(Config.setting("BATTERY_LOW_THRESHOLD", in: conf) == "20", "makaron.conf: a trailing comment drops")
+expect(Config.setting("MISSING", in: conf) == nil, "makaron.conf: a missing key is nil")
+expect(Bundle.main.image(forResource: Config.logoResource) == nil || Bar.logoImage().isTemplate, "the M mark draws in the label color")
 exit(failures == 0 ? 0 : 1)

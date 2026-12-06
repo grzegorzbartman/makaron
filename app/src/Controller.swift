@@ -29,6 +29,8 @@ final class Controller {
     private var displays: [Display] = []
     private let tiler = Tiler()
     private let switcher = Switcher()
+    private var menu: Menu!
+    private var volumeHighlight: DispatchWorkItem?
     private var bindings: [(KeyCombo, Command)] = []
     private var takenKeys: [KeyCombo] = []
     private var lastDesktop: Int?
@@ -76,7 +78,11 @@ final class Controller {
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil,
                                                queue: .main) { [unowned self] _ in placeBars() }
         // No notification covers a window that opens, closes, or moves to another Space.
-        Timer.scheduledTimer(withTimeInterval: Config.refreshInterval, repeats: true) { [unowned self] _ in refresh() }
+        Timer.scheduledTimer(withTimeInterval: Config.refreshInterval, repeats: true) { [unowned self] _ in
+            refresh()
+            showStatus()
+        }
+        SystemStatus.observeVolume { [unowned self] in showVolume(highlighted: true) }
         Timer.scheduledTimer(withTimeInterval: Config.statsInterval, repeats: true) { [unowned self] _ in showStats() }
         DistributedNotificationCenter.default().addObserver(forName: Config.commandNotification, object: nil, queue: .main) { [unowned self] note in
             guard let arguments = note.userInfo?["arguments"] as? [String], let command = Command(arguments: arguments) else { return }
@@ -89,6 +95,8 @@ final class Controller {
             run(bindings[index].1)
         }
         if isEnabled { switcher.start() }
+        menu = Menu(controller: self)
+        menu.onUpdateChange = { [unowned self] in refresh() }
         placeBars()
     }
 
@@ -424,6 +432,8 @@ final class Controller {
         if isEnabled { tiler.update(displays, force: true) }
         registerKeys()
         showStats()
+        showStatus()
+        showVolume(highlighted: false)
     }
 
     private func refresh() {
@@ -444,7 +454,7 @@ final class Controller {
             guard let display = displays.first(where: { $0.uuid == bar.screen.uuid }) ?? displays.first else { continue }
             let isTiled = display.currentSpace.map(tiler.isTiled) ?? false
             bar.show(BarModel(display: display, isTiled: isTiled, sticky: launchers.sticky, frontmost: frontmost, badges: badges,
-                              launcherHasBadge: launcherHasBadge, minimized: minimized))
+                              launcherHasBadge: launcherHasBadge, minimized: minimized, update: menu?.availableUpdate))
         }
     }
 
@@ -452,6 +462,23 @@ final class Controller {
         guard !bars.isEmpty else { return }
         let stats = Stats.read()
         bars.forEach { $0.showStats(stats) }
+    }
+
+    func showMakaronMenu(from view: NSView) { popUp(menu.menu, from: view) }
+
+    private func showStatus() {
+        let clock = SystemStatus.clock(), battery = SystemStatus.battery(), wifi = SystemStatus.wifiConnected()
+        bars.forEach { $0.showStatus(clock: clock, battery: battery, wifi: wifi) }
+    }
+
+    private func showVolume(highlighted: Bool) {
+        let output = SystemStatus.volume()
+        bars.forEach { $0.showVolume(output, highlighted: highlighted) }
+        volumeHighlight?.cancel()
+        guard highlighted else { return }
+        let fade = DispatchWorkItem { [unowned self] in showVolume(highlighted: false) }
+        volumeHighlight = fade
+        DispatchQueue.main.asyncAfter(deadline: .now() + Config.volumeHighlightTime, execute: fade)
     }
 
     private func popUp(_ menu: NSMenu, from view: NSView) {

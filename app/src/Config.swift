@@ -145,7 +145,22 @@ enum Config {
     static let storageAlertPercent = 90
     static let minWindowSide: CGFloat = 50
     static let refreshInterval: TimeInterval = 1
-    static let updateCheckInterval: TimeInterval = 6 * 3600
+    static let updateCheckInterval: TimeInterval = 4 * 3600
+    static let clockFormat = "EEE d MMM HH:mm"
+    static let clockFontSize: CGFloat = 13
+    static let batteryLowPercent = 20
+    static let volumeHighlightTime: TimeInterval = 3
+    static let logoResource = "makaron-m"
+    static let logoSize: CGFloat = 20
+    static let updatePillColor = NSColor(srgbRed: 0xF5 / 255, green: 0x9E / 255, blue: 0x0B / 255, alpha: 1)
+    static let updatePillTextColor = NSColor(srgbRed: 0x1C / 255, green: 0x1C / 255, blue: 0x1E / 255, alpha: 1)
+    static let updatePillFontSize: CGFloat = 12
+    static let updatePillHeight: CGFloat = 22
+    static let updatePillPadding: CGFloat = 10
+    static let ghosttyBundleID = "com.mitchellh.ghostty"
+    static let soundSettings = "x-apple.systempreferences:com.apple.Sound-Settings.extension"
+    static let networkSettings = "x-apple.systempreferences:com.apple.Network-Settings.extension"
+    static let batterySettings = "x-apple.systempreferences:com.apple.Battery-Settings.extension"
     static let axTimeout: Float = 0.1
 
     static let home = FileManager.default.homeDirectoryForCurrentUser
@@ -157,6 +172,21 @@ enum Config {
     static let appsApp = URL(fileURLWithPath: "/System/Applications/Apps.app")
     static let missionControlApp = URL(fileURLWithPath: "/System/Applications/Mission Control.app")
     static let activityMonitorApp = URL(fileURLWithPath: "/System/Applications/Utilities/Activity Monitor.app")
+    static let calendarApp = URL(fileURLWithPath: "/System/Applications/Calendar.app")
+    static let settingsFile = home.appendingPathComponent(".config/makaron/makaron.conf")
+
+    /// A `KEY=value` line from makaron.conf, a shell file that the bash scripts source.
+    static func setting(_ key: String) -> String? {
+        (try? String(contentsOf: settingsFile, encoding: .utf8)).flatMap { setting(key, in: $0) }
+    }
+
+    static func setting(_ key: String, in text: String) -> String? {
+        text.split(separator: "\n").reversed().lazy.compactMap { line -> String? in
+            guard line.hasPrefix(key + "=") else { return nil }
+            let value = line.dropFirst(key.count + 1).split(separator: "#", maxSplits: 1).first ?? ""
+            return value.trimmingCharacters(in: CharacterSet(charactersIn: "\"' ").union(.whitespaces))
+        }.first
+    }
 }
 
 extension Config {

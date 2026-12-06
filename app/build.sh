@@ -8,8 +8,9 @@ IDENTITY="${MAKARON_SIGN_IDENTITY:-makaron local signing}"
 VERSION=$(git describe --tags --always 2>/dev/null || echo dev)
 
 rm -rf "$APP"
-mkdir -p "$APP/Contents/MacOS"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp Info.plist "$APP/Contents/"
+cp Resources/* "$APP/Contents/Resources/"
 plutil -replace CFBundleShortVersionString -string "${VERSION#v}" "$APP/Contents/Info.plist"
 # shellcheck disable=SC2086 # SWIFT_FLAGS is a list of flags
 swiftc -O ${SWIFT_FLAGS:-} -target arm64-apple-macos27 -framework AppKit \
