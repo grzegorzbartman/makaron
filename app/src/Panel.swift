@@ -353,6 +353,10 @@ final class PanelController: NSObject, NSWindowDelegate {
         }
         let host = host
         header("Menu Bar")
+        toggle("all-desktops", "Show All Desktop Numbers", "Like SketchyBar: 1 2 3, the current desktop filled", StatusItem.showsAllDesktops) {
+            StatusItem.showsAllDesktops.toggle()
+            host.statusChanged()
+        }
         for segment in StatusSegment.allCases {
             toggle(segment.rawValue, segment.title, "Next to the desktop number", segment.isOn) {
                 segment.isOn.toggle()

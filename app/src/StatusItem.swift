@@ -22,6 +22,8 @@ enum StatusSegment: String, CaseIterable {
 
 struct StatusModel: Equatable {
     let desktop: Int?
+    /// The desktops of the display that holds the current one.
+    let desktops: [Int]
     let name: String?
     let layout: TileLayout?
     let stats: [Stat]
@@ -51,13 +53,32 @@ final class StatusItem: NSObject {
         let symbol = !model.isEnabled ? "pause.rectangle"
             : model.desktop == nil ? "arrow.up.left.and.arrow.down.right.rectangle" : StatusItem.layoutSymbol(model.layout)
         var parts: [Part] = [.symbol(symbol)]
-        if let desktop = model.desktop { parts.append(.text(model.name.map(StatusItem.shorten) ?? "\(desktop)")) }
+        if let desktop = model.desktop, StatusItem.showsAllDesktops, !model.desktops.isEmpty {
+            parts += StatusItem.desktopSymbols(model.desktops, current: desktop).map(Part.symbol)
+            if let name = model.name { parts.append(.text(StatusItem.shorten(name))) }
+        } else if let desktop = model.desktop {
+            parts.append(.text(model.name.map(StatusItem.shorten) ?? "\(desktop)"))
+        }
         for segment in StatusSegment.allCases where segment.isOn && model.stats.indices.contains(segment.index) {
             parts += [.gap, .symbol(segment.symbol), .text(model.stats[segment.index].text)]
         }
         if model.hasUpdate { parts += [.gap, .symbol("arrow.down.circle.fill")] }
         item.button?.image = StatusItem.render(parts)
         item.button?.setAccessibilityLabel(model.desktop.map { "Makaron, desktop \($0)\(model.name.map { ", \($0)" } ?? "")" } ?? "Makaron")
+    }
+
+    /// Every desktop number, like the SketchyBar workspaces once were. Off by default.
+    static var showsAllDesktops: Bool {
+        get { UserDefaults.standard.bool(forKey: "statusItem.allDesktops") }
+        set { UserDefaults.standard.set(newValue, forKey: "statusItem.allDesktops") }
+    }
+
+    /// Numbered squares; the current desktop's is filled. SF Symbols numbers squares up to 50.
+    static func desktopSymbols(_ desktops: [Int], current: Int) -> [String] {
+        desktops.map { number in
+            let square = number <= Config.maxNumberedSymbol ? "\(number).square" : "square"
+            return number == current ? square + ".fill" : square
+        }
     }
 
     static func shorten(_ name: String) -> String {

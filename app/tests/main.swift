@@ -165,4 +165,7 @@ expect(parses("name-desktop 2 Komunikacja i mail") { if case .nameDesktop(2, "Ko
        "cli: name-desktop with a name of several words")
 expect(parses("name-desktop 2") { if case .nameDesktop(2, nil) = $0 { true } else { false } }, "cli: name-desktop without a name removes it")
 expect(StatusItem.shorten(String(repeating: "x", count: 40)).count == Config.statusNameLimit, "a long desktop name is shortened in the menu bar")
+expect(StatusItem.desktopSymbols([1, 2, 3], current: 2) == ["1.square", "2.square.fill", "3.square"],
+       "all desktops in the menu bar: numbered squares, the current one filled")
+expect(StatusItem.desktopSymbols([51], current: 51) == ["square.fill"], "a desktop past 50 gets a plain square")
 exit(failures == 0 ? 0 : 1)
