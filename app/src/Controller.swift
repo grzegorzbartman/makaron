@@ -24,8 +24,6 @@ enum Command {
 final class Controller {
     private(set) var isEnabled = !UserDefaults.standard.bool(forKey: "disabled")
     private var bars: [Bar] = []
-    private var pinned = Apps.loadPinned()
-    private var sticky = Apps.loadList(Config.stickyFile) ?? []
     private var displays: [Display] = []
     private let tiler = Tiler()
     private let switcher = Switcher()
@@ -140,16 +138,6 @@ final class Controller {
         DispatchQueue.main.asyncAfter(deadline: .now() + Config.spaceSwitchTimeout, execute: timeout)
     }
 
-    func showFavorites(from view: NSView) {
-        let launchers = Apps.launchers(pinned: pinned, sticky: sticky, displays: displays)
-        let badges = Apps.badges()
-        let menu = NSMenu()
-        launchers.favorites.forEach { launcherItems($0, badge: badges[Apps.name($0.url)]).forEach(menu.addItem) }
-        if !launchers.favorites.isEmpty && !launchers.running.isEmpty { menu.addItem(.separator()) }
-        launchers.running.forEach { launcherItems($0, badge: badges[Apps.name($0.url)]).forEach(menu.addItem) }
-        popUp(menu, from: view)
-    }
-
     /// Move & Zoom on a desktop without tiling, the tiling commands on a tiled desktop, nothing on a fullscreen Space.
     func showWindowMenu(from view: NSView) {
         let menu = NSMenu()
@@ -229,16 +217,11 @@ final class Controller {
                 })
             }
         }
-        let url = NSRunningApplication(processIdentifier: window.pid)?.bundleURL
-        showAppMenu(pid: window.pid, url: url, header: header, from: view)
+        showAppMenu(pid: window.pid, header: header, from: view)
     }
 
-    func showMenu(for launcher: Launcher, from view: NSView) {
-        showAppMenu(pid: launcher.pid, url: launcher.url, header: [], from: view)
-    }
-
-    /// `header`, then the app's own Dock menu, then the bar and favorites items.
-    private func showAppMenu(pid: pid_t?, url: URL?, header: [NSMenuItem], from view: NSView) {
+    /// `header`, then the app's own Dock menu.
+    private func showAppMenu(pid: pid_t?, header: [NSMenuItem], from view: NSView) {
         menuRequest += 1
         let request = menuRequest
         guard let clickPoint = menuLocation(below: view) else { return }
@@ -249,10 +232,9 @@ final class Controller {
                 dockItems.isEmpty ? ClosureItem("Quit \(Apps.name(pid))") { NSRunningApplication(processIdentifier: pid)?.terminate() } : nil
             }
             let appItems = dockItems + (quit.map { [$0] } ?? [])
-            let barItems = url.map { [stickyItem($0), favoriteItem($0)] } ?? []
             let menu = NSMenu()
             menu.autoenablesItems = false
-            for section in [header, appItems, barItems] where !section.isEmpty {
+            for section in [header, appItems] where !section.isEmpty {
                 if !menu.items.isEmpty && menu.items.last?.isSeparatorItem == false { menu.addItem(.separator()) }
                 section.forEach(menu.addItem)
             }
@@ -453,14 +435,12 @@ final class Controller {
         tiler.update(displays)
         let frontmost = NSWorkspace.shared.frontmostApplication?.processIdentifier
         let badges = Apps.badges()
-        let launchers = Apps.launchers(pinned: pinned, sticky: sticky, displays: displays)
-        let launcherHasBadge = (launchers.favorites + launchers.running).contains { badges[Apps.name($0.url)] != nil }
         let minimized = Apps.minimized()
         for bar in bars {
             guard let display = displays.first(where: { $0.uuid == bar.screen.uuid }) ?? displays.first else { continue }
             let isTiled = display.currentSpace.map(tiler.isTiled) ?? false
-            bar.show(BarModel(display: display, isTiled: isTiled, sticky: launchers.sticky, frontmost: frontmost, badges: badges,
-                              launcherHasBadge: launcherHasBadge, minimized: minimized, update: menu?.availableUpdate))
+            bar.show(BarModel(display: display, isTiled: isTiled, frontmost: frontmost, badges: badges, minimized: minimized,
+                              update: menu?.availableUpdate))
         }
     }
 
@@ -534,64 +514,6 @@ final class Controller {
         if modifiers & optionKey != 0 { flags.insert(.option) }
         if modifiers & shiftKey != 0 { flags.insert(.shift) }
         return flags
-    }
-
-    private func launcherItems(_ launcher: Launcher, badge: String?) -> [NSMenuItem] {
-        let name = Apps.name(launcher.url)
-        let open = ClosureItem(name) { openApp(launcher.url) }
-        open.image = NSWorkspace.shared.icon(forFile: launcher.url.path)
-        open.image?.size = NSSize(width: Config.menuIconSize, height: Config.menuIconSize)
-        open.preferredImageVisibility = .visible
-        open.badge = badge.map(NSMenuItemBadge.init(string:))
-        if launcher.pid != nil {
-            open.state = .on
-            open.onStateImage = NSImage(systemSymbolName: "circle.fill", accessibilityDescription: "running")?
-                .withSymbolConfiguration(.init(pointSize: Config.runningDotSize, weight: .regular))
-        }
-        let favorite = favoriteItem(launcher.url, name: name)
-        favorite.keyEquivalentModifierMask = .option
-        let keep = stickyItem(launcher.url, name: name)
-        keep.keyEquivalentModifierMask = .shift
-        for alternate in [favorite, keep] {
-            alternate.image = open.image
-            alternate.preferredImageVisibility = .visible
-            alternate.isAlternate = true
-        }
-        return [open, favorite, keep]
-    }
-
-    private func favoriteItem(_ url: URL, name: String? = nil) -> ClosureItem {
-        let index = pinned.firstIndex { Apps.isSameApp(url, $0) }
-        let app = name.map { " \($0)" } ?? ""
-        return ClosureItem(index == nil ? "Add\(app) to Favorites" : "Remove\(app) from Favorites") { [unowned self] in
-            if index == nil {
-                pinned.append(url)
-            } else {
-                pinned.removeAll { Apps.isSameApp(url, $0) }
-                sticky.removeAll { Apps.isSameApp(url, $0) }
-            }
-            saveFavorites()
-        }
-    }
-
-    private func stickyItem(_ url: URL, name: String? = nil) -> ClosureItem {
-        let isSticky = sticky.contains { Apps.isSameApp(url, $0) }
-        let app = name.map { " \($0)" } ?? ""
-        return ClosureItem(isSticky ? "Remove\(app) from Bar" : "Keep\(app) on Bar") { [unowned self] in
-            if isSticky {
-                sticky.removeAll { Apps.isSameApp(url, $0) }
-            } else {
-                if !pinned.contains(where: { Apps.isSameApp(url, $0) }) { pinned.append(url) }
-                sticky.append(pinned.first { Apps.isSameApp(url, $0) } ?? url)
-            }
-            saveFavorites()
-        }
-    }
-
-    private func saveFavorites() {
-        Apps.saveList(pinned, to: Config.pinnedFile)
-        Apps.saveList(sticky, to: Config.stickyFile)
-        refresh()
     }
 }
 

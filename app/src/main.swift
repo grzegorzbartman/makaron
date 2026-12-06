@@ -35,10 +35,6 @@ func printList() {
             }
         }
     }
-    let launchers = Apps.launchers(pinned: Apps.loadPinned(), sticky: Apps.loadList(Config.stickyFile) ?? [], displays: displays)
-    print("on bar: " + launchers.sticky.map { Apps.name($0.url) + ($0.pid == nil ? "" : "•") }.joined(separator: " "))
-    print("favorites: " + launchers.favorites.map { Apps.name($0.url) + ($0.pid == nil ? "" : "•") }.joined(separator: " "))
-    print("running without windows: " + launchers.running.map { Apps.name($0.url) }.joined(separator: " "))
     print("badges: \(Apps.badges())")
     print("stats: " + Stats.read().map(\.text).joined(separator: "  "))
     let switcherStart = Date()

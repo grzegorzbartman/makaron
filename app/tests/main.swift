@@ -83,9 +83,9 @@ expect(WindowFrame.workArea(visible: external, screen: external, bar: plainBar, 
 let notched = CGRect(x: 0, y: 0, width: 1710, height: 1112)
 let belowNotch = CGRect(x: 0, y: 0, width: 1710, height: 1112 - 39)
 let notchBar = Bar.height(notchStrip: 39)
-expect(notchBar == 39 + Config.notchOverhang, "a notched screen's bar fills the strip and reaches below it")
+expect(notchBar == 39 + Config.notchBand, "a notched screen's bar has its items in a band below the strip")
 expect(WindowFrame.workArea(visible: belowNotch, screen: notched, bar: notchBar, mainHeight: 1112).minY == notchBar,
-       "on a notched screen the work area starts below the overhang")
+       "on a notched screen the work area starts below the band")
 let tallMenuBar = CGRect(x: 0, y: 0, width: 1710, height: 1112 - 50)
 expect(WindowFrame.workArea(visible: tallMenuBar, screen: notched, bar: plainBar, mainHeight: 1112).minY == 50,
        "a menu bar taller than the bar keeps the area below the menu bar")
@@ -160,11 +160,6 @@ let menuCommands: [TileCommand] = [.layout(.dwindle), .layout(.accordion), .resi
 expect(menuCommands.allSatisfy { command in Config.tilingKeys.contains { if case .tile(command) = $0.1 { true } else { false } } },
        "every tiling item in the windows menu has a shortcut")
 
-let appA = URL(fileURLWithPath: "/Applications/Makaron Test A.app"), appB = URL(fileURLWithPath: "/Applications/Makaron Test B.app")
-let split = Apps.launchers(pinned: [appA, appB], sticky: [appB], displays: [])
-expect(split.sticky.map(\.url) == [appB] && split.favorites.map(\.url) == [appA],
-       "a favorite kept on the bar leaves the Favorites menu")
-expect(Apps.launchers(pinned: [appA], sticky: [appB], displays: []).sticky.isEmpty, "a sticky app that is not a favorite stays off the bar")
 
 Windows.turnOnDesktopShortcuts(upTo: 0)
 expect(true, "no desktops turns on no shortcuts and does not trap")

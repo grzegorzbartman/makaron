@@ -3,10 +3,8 @@ import AppKit
 struct BarModel: Equatable {
     let display: Display
     let isTiled: Bool
-    let sticky: [Launcher]
     let frontmost: pid_t?
     let badges: [String: String]
-    let launcherHasBadge: Bool
     let minimized: [MinimizedWindow]
     let update: String?
 }
@@ -15,12 +13,7 @@ final class Bar {
     let screen: NSScreen
     private let panel: NSPanel
     private let row = NSStackView()
-    private let appsButton = IconView(image: NSWorkspace.shared.icon(forFile: Config.appsApp.path), label: { "Apps" }) { _ in
-        openApp(Config.appsApp)
-    }
-    private let favoritesImage = Bar.symbol(Config.favoritesSymbol)
     private let windowsButton: IconView
-    private let separator = NSBox()
     private let statsView = StatsView()
     private let statusView = StatusView()
     private let logo: IconView
@@ -33,6 +26,7 @@ final class Bar {
         self.screen = screen
         self.controller = controller
         let height = Bar.height(on: screen)
+        let strip = screen.safeAreaInsets.top
         let frame = NSRect(x: screen.frame.minX, y: screen.frame.maxY - height, width: screen.frame.width, height: height)
         panel = BarPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.dockWindow)) + 1)
@@ -45,7 +39,7 @@ final class Bar {
 
         let trash = FileManager.default.urls(for: .trashDirectory, in: .userDomainMask)[0]
         let missionControl = IconView(image: Bar.symbol(Config.missionControlSymbol), label: { "Mission Control" },
-                                      size: NSSize(width: Config.cornerWidth, height: height)) { _ in
+                                      size: NSSize(width: Config.cornerWidth, height: height - strip)) { _ in
             openApp(Config.missionControlApp)
         }
         windowsButton = IconView(image: Bar.symbol(Config.windowsSymbol), label: { "Windows" }) { [unowned controller] view in
@@ -55,7 +49,7 @@ final class Bar {
                         rightClick: { [unowned controller] view in controller.showMakaronMenu(from: view) }) { _ in Menu.showShortcuts() }
         cornerLine.boxType = .separator
         cornerLine.widthAnchor.constraint(equalToConstant: 1).isActive = true
-        cornerLine.heightAnchor.constraint(equalToConstant: height).isActive = true
+        cornerLine.heightAnchor.constraint(equalToConstant: height - strip).isActive = true
         trailing = [
             IconView(image: Bar.symbol(Config.trashSymbol), label: { "Trash" }) { _ in NSWorkspace.shared.open(trash) },
             windowsButton,
@@ -64,12 +58,10 @@ final class Bar {
             cornerLine,
             missionControl,
         ]
-        separator.boxType = .separator
-        separator.widthAnchor.constraint(equalToConstant: 1).isActive = true
-        separator.heightAnchor.constraint(equalToConstant: Config.separatorHeight).isActive = true
 
         let glass = NSGlassEffectView()
         let content = BarContentView()
+        content.row = row
         glass.contentView = content
         panel.contentView = glass
         let line = NSBox()
@@ -85,7 +77,7 @@ final class Bar {
         NSLayoutConstraint.activate([
             row.leadingAnchor.constraint(equalTo: content.leadingAnchor),
             row.trailingAnchor.constraint(equalTo: content.trailingAnchor),
-            row.topAnchor.constraint(equalTo: content.topAnchor),
+            row.topAnchor.constraint(equalTo: content.topAnchor, constant: strip),
             row.bottomAnchor.constraint(equalTo: content.bottomAnchor),
             line.leadingAnchor.constraint(equalTo: content.leadingAnchor),
             line.trailingAnchor.constraint(equalTo: content.trailingAnchor),
@@ -110,17 +102,6 @@ final class Bar {
         guard model != shown else { return }
         shown = model
         windowsButton.image = Bar.symbol(model.isTiled ? Config.tiledWindowsSymbol : Config.windowsSymbol)
-        let favoritesButton = IconView(image: favoritesImage, label: { "Favorites" }, badge: model.launcherHasBadge ? "" : nil) { [unowned controller] view in
-            controller.showFavorites(from: view)
-        }
-        let sticky = model.sticky.map { launcher in
-            let name = Apps.name(launcher.url)
-            return IconView(image: Apps.icon(launcher.url), label: { name }, dot: launcher.pid != nil,
-                            badge: model.badges[name],
-                            rightClick: { [unowned controller] view in controller.showMenu(for: launcher, from: view) }) { _ in
-                openApp(launcher.url)
-            }
-        }
         let spaces = model.display.spaces.map { spaceView($0, model) }
         let newDesktop = IconView(image: Bar.symbol(Config.newDesktopSymbol, size: Config.newDesktopSymbolSize, color: .secondaryLabelColor),
                                   label: { "New Desktop" }) { [unowned self] _ in
@@ -142,15 +123,10 @@ final class Bar {
         let update = model.update.map { target in UpdatePill(label: "Update to \(target)") { Menu.runUpdate() } }
         var leading: [NSView] = [logo]
         if let update { leading.append(update) }
-        leading += [appsButton, favoritesButton] as [NSView]
-        leading += sticky as [NSView]
-        leading.append(separator)
         leading += spaces as [NSView]
         leading.append(newDesktop)
         row.setViews(leading, in: .leading)
         row.setCustomSpacing(Config.groupSpacing, after: update ?? logo)
-        row.setCustomSpacing(Config.groupSpacing, after: sticky.last ?? favoritesButton)
-        row.setCustomSpacing(Config.groupSpacing, after: separator)
         spaces.forEach { row.setCustomSpacing(Config.spaceSpacing, after: $0) }
     }
 
@@ -159,7 +135,7 @@ final class Bar {
     }
 
     static func height(notchStrip: CGFloat) -> CGFloat {
-        notchStrip > 0 ? notchStrip + Config.notchOverhang : Config.barHeight
+        notchStrip > 0 ? notchStrip + Config.notchBand : Config.barHeight
     }
 
     // The outline M, drawn in the label color for light and dark mode.
@@ -170,7 +146,7 @@ final class Bar {
         return image
     }
 
-    static func symbol(_ name: String, size: CGFloat = Config.favoritesSymbolSize, color: NSColor = .labelColor) -> NSImage {
+    static func symbol(_ name: String, size: CGFloat = Config.symbolSize, color: NSColor = .labelColor) -> NSImage {
         NSImage(systemSymbolName: name, accessibilityDescription: nil)!
             .withSymbolConfiguration(.init(pointSize: size, weight: .medium).applying(.init(hierarchicalColor: color)))!
     }
@@ -195,13 +171,15 @@ final class Bar {
     }
 }
 
-/// The items sit on the bar's middle line. A click above or below one, such as in the strip below the notch that
-/// the revealed menu bar leaves free, goes to the item in that column.
+/// A click above or below an item, such as in the empty notch strip, goes to the item in that column.
 final class BarContentView: NSView {
+    weak var row: NSView?
+
     override func hitTest(_ point: NSPoint) -> NSView? {
         let local = convert(point, from: superview)
         guard bounds.contains(local) else { return nil }
-        return super.hitTest(convert(NSPoint(x: local.x, y: bounds.midY), to: superview)) ?? super.hitTest(point)
+        let line = row?.frame.midY ?? bounds.midY
+        return super.hitTest(convert(NSPoint(x: local.x, y: line), to: superview)) ?? super.hitTest(point)
     }
 }
 
