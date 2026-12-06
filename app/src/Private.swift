@@ -171,3 +171,10 @@ func axWindowsByBruteForce(pid: pid_t, wids: Set<CGWindowID>, budget: TimeInterv
     }
     return found
 }
+
+// Dock autohide the way System Events sets it, without Automation permission (makaron-dock, Hammerspoon).
+@_silgen_name("CoreDockGetAutoHideEnabled")
+func CoreDockGetAutoHideEnabled() -> Bool
+
+@_silgen_name("CoreDockSetAutoHideEnabled")
+func CoreDockSetAutoHideEnabled(_ enabled: Bool)

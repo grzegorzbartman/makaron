@@ -1,52 +1,31 @@
 import AppKit
 
-/// The Makaron menu behind the M mark on the bar, and the update check for the amber Update pill.
-final class Menu: NSObject, NSMenuDelegate {
-    private enum Status {
+/// The update check for the installed checkout, and the scripts that the panel runs in a terminal.
+final class Updater {
+    enum Status: Equatable {
         case checking, upToDate, available(String), devBuild, unreachable
     }
 
-    let menu = NSMenu()
-    var onUpdateChange: () -> Void = {}
-    private let updateItem = ClosureItem("") { Menu.runInTerminal(Menu.script("makaron-update")) }
-    private let permissionItem = ClosureItem("Grant Accessibility…") {
-        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
-    }
-    private let toggleItem: ClosureItem
-    private let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev"
-    private unowned let controller: Controller
-    private var switcherItems: [(NSMenuItem, SwitcherSetting)] = []
-    private var status = Status.checking { didSet { onUpdateChange() } }
+    private(set) var status = Status.checking { didSet { if status != oldValue { onChange() } } }
+    var onChange: () -> Void = {}
     private var checking = false
 
     /// The release tag, or `main` on the edge channel, when the installed checkout is behind it.
     var availableUpdate: String? { if case .available(let target) = status { target } else { nil } }
 
-    init(controller: Controller) {
-        self.controller = controller
-        toggleItem = ClosureItem("") { [unowned controller] in controller.setEnabled(!controller.isEnabled) }
-        super.init()
-        menu.delegate = self
-        let versionItem = NSMenuItem(title: "Makaron \(version)", action: nil, keyEquivalent: "")
-        versionItem.isEnabled = false
-        menu.addItem(versionItem)
-        menu.addItem(updateItem)
-        menu.addItem(.separator())
-        menu.addItem(ClosureItem("Shortcuts") { Menu.showShortcuts() })
-        menu.addItem(ClosureItem("Doctor…") {
-            Menu.runInTerminal("/bin/bash", "-c", "'\(Menu.script("makaron-doctor"))'; echo; read -n 1 -s -p 'Press any key to close'")
-        })
-        menu.addItem(.separator())
-        for setting in SwitcherSetting.allCases {
-            let item = ClosureItem(setting.title) { setting.isOn.toggle() }
-            switcherItems.append((item, setting))
-            menu.addItem(item)
+    var summary: String {
+        switch status {
+        case .checking: "Checking for updates…"
+        case .upToDate: "Up to date"
+        case .available(let target): "Update to \(target) available"
+        case .devBuild: "Not installed with install.sh"
+        case .unreachable: "Couldn't check for updates"
         }
-        menu.addItem(.separator())
-        menu.addItem(toggleItem)
-        menu.addItem(permissionItem)
-        menu.addItem(ClosureItem("Quit Makaron") { [unowned controller] in controller.quit() })
-        render()
+    }
+
+    let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev"
+
+    init() {
         check()
         Timer.scheduledTimer(withTimeInterval: Config.updateCheckInterval, repeats: true) { [unowned self] _ in check() }
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [unowned self] _ in
@@ -54,47 +33,22 @@ final class Menu: NSObject, NSMenuDelegate {
         }
     }
 
-    func menuWillOpen(_ menu: NSMenu) {
-        render()
-        check()
-    }
-
-    static func showShortcuts() {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: script("makaron-help"))
-        try? process.run()
+    func check() {
+        guard !checking else { return }
+        checking = true
+        DispatchQueue.global(qos: .utility).async { [unowned self] in
+            let result = Updater.compute()
+            DispatchQueue.main.async { [self] in
+                checking = false
+                if result != .unreachable || status == .checking { status = result }
+            }
+        }
     }
 
     static func runUpdate() { runInTerminal(script("makaron-update")) }
 
-    private func render() {
-        updateItem.title = switch status {
-        case .checking: "Checking for updates…"
-        case .upToDate: "Up to date"
-        case .available(let target): "Update to \(target)…"
-        case .devBuild: "Updates: not installed with install.sh"
-        case .unreachable: "Couldn't check for updates"
-        }
-        updateItem.isEnabled = availableUpdate != nil
-        toggleItem.title = controller.isEnabled ? "Disable Makaron" : "Enable Makaron"
-        permissionItem.isHidden = AXIsProcessTrusted()
-        for (item, setting) in switcherItems { item.state = setting.isOn ? .on : .off }
-    }
-
-    private func check() {
-        guard !checking else { return }
-        checking = true
-        DispatchQueue.global(qos: .utility).async { [unowned self] in
-            let result = Menu.compute()
-            DispatchQueue.main.async { [self] in
-                checking = false
-                switch result {
-                case .unreachable: if case .checking = status { status = result }
-                default: status = result
-                }
-                render()
-            }
-        }
+    static func runDoctor() {
+        runInTerminal("/bin/bash", "-c", "'\(script("makaron-doctor"))'; echo; read -n 1 -s -p 'Press any key to close'")
     }
 
     // The stable channel follows the newest vX.Y.Z tag, edge follows origin/main, like makaron-update.
@@ -128,7 +82,7 @@ final class Menu: NSObject, NSMenuDelegate {
         return String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    private static func script(_ name: String) -> String { Config.checkout.appendingPathComponent("bin/\(name)").path }
+    static func script(_ name: String) -> String { Config.checkout.appendingPathComponent("bin/\(name)").path }
 
     /// A new Ghostty window, the Makaron terminal; Terminal when Ghostty is missing.
     private static func runInTerminal(_ command: String...) {

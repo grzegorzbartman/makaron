@@ -35,7 +35,6 @@ func printList() {
             }
         }
     }
-    print("badges: \(Apps.badges())")
     print("stats: " + Stats.read().map(\.text).joined(separator: "  "))
     let switcherStart = Date()
     let switcherWindows = SwitcherWindows.list()
@@ -88,9 +87,6 @@ let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
 if !AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary) {
     log("no Accessibility permission yet: the bar shows Spaces, but clicks cannot switch windows or Spaces")
-}
-if !NSRunningApplication.runningApplications(withBundleIdentifier: "bobko.aerospace").isEmpty {
-    log("AeroSpace is running: it keeps every window on one macOS Space, so the bar shows a single desktop")
 }
 let controller = Controller()
 log("ready")

@@ -7,42 +7,6 @@ private func unit(_ x: CGFloat, _ y: CGFloat, _ width: CGFloat, _ height: CGFloa
 }
 
 enum Config {
-    static let barHeight: CGFloat = 32
-    static let cellSize: CGFloat = 26
-    static let iconSize: CGFloat = 20
-    static let dotSize: CGFloat = 4
-    static let dotAlpha: CGFloat = 0.7
-    static let hoverAlpha: CGFloat = 0.1
-    static let hoverCornerRadius: CGFloat = 6
-    static let focusFillAlpha: CGFloat = 0.16
-    static let focusLineWidth: CGFloat = 10
-    static let focusLineHeight: CGFloat = 2
-    static let focusLineAlpha: CGFloat = 0.85
-    static let spaceHeight: CGFloat = 30
-    static let spaceCornerRadius: CGFloat = 8
-    static let spaceNumberSymbolSize: CGFloat = 14
-    static let spaceNumberPadding: CGFloat = 5
-    static let spaceNumberGap: CGFloat = 3
-    // SF Symbols has numbered squares from 0.square to 50.square.
-    static let maxNumberedSymbol = 50
-    static let spaceIconPadding: CGFloat = 1
-    static let currentSpaceFillAlpha: CGFloat = 0.12
-    static let spaceSpacing: CGFloat = 4
-    static let statsGap: CGFloat = 10
-    static let cornerWidth: CGFloat = 32
-    static let badgeFontSize: CGFloat = 9
-    static let badgeHeight: CGFloat = 13
-    static let badgeTextPadding: CGFloat = 6
-    static let itemSpacing: CGFloat = 2
-    static let groupSpacing: CGFloat = 6
-    static let edgePadding: CGFloat = 8
-    static let menuOffset: CGFloat = 6
-    static let hoverLabelFontSize: CGFloat = 13
-    static let hoverLabelHeight: CGFloat = 24
-    static let hoverLabelPadding: CGFloat = 10
-    static let hoverLabelCornerRadius: CGFloat = 7
-    static let hoverLabelGap: CGFloat = 6
-    static let symbolSize: CGFloat = 15
     // ⌥1 to ⌥9 switch to desktops 1 to 9, ⌥0 to desktop 10.
     static let desktopKeys = [kVK_ANSI_1, kVK_ANSI_2, kVK_ANSI_3, kVK_ANSI_4, kVK_ANSI_5,
                               kVK_ANSI_6, kVK_ANSI_7, kVK_ANSI_8, kVK_ANSI_9, kVK_ANSI_0]
@@ -93,7 +57,8 @@ enum Config {
     ]
     static let toggleTilingKey = KeyCombo(key: kVK_ANSI_T, modifiers: optionKey | shiftKey)
     static let newTerminalKey = KeyCombo(key: kVK_Return, modifiers: optionKey)
-    static let shortcutsKey = KeyCombo(key: kVK_ANSI_Slash, modifiers: optionKey | shiftKey)
+    static let panelKey = KeyCombo(key: kVK_Space, modifiers: optionKey)
+    static let panelKeysKey = KeyCombo(key: kVK_ANSI_Slash, modifiers: optionKey | shiftKey)
     static let newTerminalActivateDelay: TimeInterval = 0.3
     static let backDesktopKey = KeyCombo(key: kVK_ANSI_Grave, modifiers: optionKey)
     static let nextDesktopKey = KeyCombo(key: kVK_RightArrow, modifiers: optionKey)
@@ -108,26 +73,16 @@ enum Config {
     static let accordionPadding: CGFloat = 30
     static let minSplitRatio: CGFloat = 0.1
     static let layoutDelay: TimeInterval = 0.04
-    static let dockMenuDelay: TimeInterval = 0.2
     static let missionControlAttempts = 20
     static let missionControlPollInterval: TimeInterval = 0.1
     static let missionControlCloseDelay: TimeInterval = 0.3
     static let missionControlSearchDepth = 5
     static let newDesktopWait: TimeInterval = 2
     static let newDesktopPollInterval: TimeInterval = 0.1
-    static let newDesktopSymbol = "plus"
-    static let newDesktopSymbolSize: CGFloat = 11
     static let layoutRetryDelay: TimeInterval = 0.3
     static let edgeTolerance: CGFloat = 2
     static let ownChangeQuietTime: TimeInterval = 0.4
     static let dropCheckDelay: TimeInterval = 0.15
-    static let trashSymbol = "trash"
-    static let minimizedSymbol = "macwindow"
-    static let minimizedAlpha: CGFloat = 0.55
-    static let missionControlSymbol = "rectangle.3.group"
-    static let windowsSymbol = "rectangle.on.rectangle"
-    static let tiledWindowsSymbol = "rectangle.split.2x2"
-    static let menuFrameIconSize = NSSize(width: 22, height: 14)
     static let hotkeySignature: OSType = 0x6D6B_726E
     static let spaceSwitchTimeout: TimeInterval = 1
     static let titleBarGrabOffset: CGFloat = 4
@@ -135,31 +90,19 @@ enum Config {
     static let returnDelay: TimeInterval = 0.1
     static let grabDelay: TimeInterval = 0.1
     static let dragSwitchDelay: TimeInterval = 0.5
-    static let statsFontSize: CGFloat = 12
-    static let statsSpacing: CGFloat = 7
-    static let statsIconSpacing: CGFloat = 3
     static let statsInterval: TimeInterval = 5
-    static let cpuAlertPercent = 80
-    static let memoryAlertPercent: UInt64 = 80
-    static let storageAlertPercent = 90
+    static let statusFontSize: CGFloat = 13
+    static let statusHeight: CGFloat = 18
+    static let statusSpacing: CGFloat = 3
+    static let statusGap: CGFloat = 4
+    static var cpuAlertPercent: Int { threshold("CPU_ALERT_THRESHOLD", 80) }
+    static var memoryAlertPercent: Int { threshold("MEMORY_ALERT_THRESHOLD", 80) }
+    static var storageAlertPercent: Int { threshold("STORAGE_ALERT_THRESHOLD", 90) }
     static let minWindowSide: CGFloat = 50
     static let refreshInterval: TimeInterval = 1
     static let updateCheckInterval: TimeInterval = 4 * 3600
-    static let clockFormat = "EEE d MMM HH:mm"
-    static let clockFontSize: CGFloat = 13
-    static let batteryLowPercent = 20
-    static let volumeHighlightTime: TimeInterval = 3
-    static let logoResource = "makaron-m"
-    static let logoSize: CGFloat = 17
-    static let updatePillColor = NSColor(srgbRed: 0xF5 / 255, green: 0x9E / 255, blue: 0x0B / 255, alpha: 1)
-    static let updatePillTextColor = NSColor(srgbRed: 0x1C / 255, green: 0x1C / 255, blue: 0x1E / 255, alpha: 1)
-    static let updatePillFontSize: CGFloat = 12
-    static let updatePillHeight: CGFloat = 22
-    static let updatePillPadding: CGFloat = 10
     static let ghosttyBundleID = "com.mitchellh.ghostty"
-    static let soundSettings = "x-apple.systempreferences:com.apple.Sound-Settings.extension"
-    static let networkSettings = "x-apple.systempreferences:com.apple.Network-Settings.extension"
-    static let batterySettings = "x-apple.systempreferences:com.apple.Battery-Settings.extension"
+    static let aeroSpaceBundleID = "bobko.aerospace"
     static let axTimeout: Float = 0.1
 
     static let home = FileManager.default.homeDirectoryForCurrentUser
@@ -168,13 +111,14 @@ enum Config {
     static let checkout = home.appendingPathComponent(".local/share/makaron")
     static let missionControlApp = URL(fileURLWithPath: "/System/Applications/Mission Control.app")
     static let activityMonitorApp = URL(fileURLWithPath: "/System/Applications/Utilities/Activity Monitor.app")
-    static let calendarApp = URL(fileURLWithPath: "/System/Applications/Calendar.app")
     static let settingsFile = home.appendingPathComponent(".config/makaron/makaron.conf")
 
     /// A `KEY=value` line from makaron.conf, a shell file that the bash scripts source.
     static func setting(_ key: String) -> String? {
         (try? String(contentsOf: settingsFile, encoding: .utf8)).flatMap { setting(key, in: $0) }
     }
+
+    private static func threshold(_ key: String, _ fallback: Int) -> Int { setting(key).flatMap(Int.init) ?? fallback }
 
     static func setting(_ key: String, in text: String) -> String? {
         text.split(separator: "\n").reversed().lazy.compactMap { line -> String? in
@@ -186,6 +130,21 @@ enum Config {
 }
 
 extension Config {
+    enum Panel {
+        static let width: CGFloat = 780
+        static let height: CGFloat = 500
+        static let sidebarWidth: CGFloat = 236
+        static let cornerRadius: CGFloat = 16
+        static let statsInterval: TimeInterval = 1
+        static let cpuHistory = 60
+        static let toastTime: TimeInterval = 1.8
+        static let reloadDelay: TimeInterval = 0.35
+        static let pageStep = 8
+        static let anchorGap: CGFloat = 6
+        /// Opened with the keyboard, the panel's top sits this far down the screen, like Spotlight.
+        static let topShare: CGFloat = 0.16
+    }
+
     /// The ⌘⇥ switcher, sized like AltTab's "Titles" style at size "Small".
     enum Switcher {
         static let showDelay: TimeInterval = 0.1

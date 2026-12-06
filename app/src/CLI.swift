@@ -20,7 +20,8 @@ enum CLI {
       tile dwindle | accordion | float | float-all | zoom | grow | shrink | balance
       tile status                  write the current desktop's layout to ~/Library/Logs/Makaron.log
       terminal                     open a new Ghostty window on this desktop
-      shortcuts                    show or hide the shortcut overlay
+      panel                        show or hide the Makaron panel
+      shortcuts                    show the shortcuts in the Makaron panel
       help                         this text
 
     Commands other than list, restore, keys, and help go to the running app, which acts on the focused window.
@@ -78,7 +79,8 @@ extension Command {
         case ("tile", "balance"): (command, length) = (.tile(.balance), 2)
         case ("tile", "status"): (command, length) = (.tile(.status), 2)
         case ("terminal", _): (command, length) = (.newTerminal, 1)
-        case ("shortcuts", _): (command, length) = (.shortcuts, 1)
+        case ("panel", _): (command, length) = (.panel(.windows), 1)
+        case ("shortcuts", _): (command, length) = (.panel(.keys), 1)
         default: (command, length) = (nil, 0)
         }
         guard let command, words.count == length else { return nil }
@@ -104,7 +106,8 @@ enum Shortcuts {
             row("Desktops", [Config.backDesktopKey], "Back to the last desktop"),
             row("Desktops", [Config.toggleTilingKey], "Tile this desktop on / off"),
             row("Apps", [Config.newTerminalKey], "New terminal window"),
-            row("Apps", [Config.shortcutsKey], "Show this overlay"),
+            row("Apps", [Config.panelKey], "Makaron panel: windows, actions, settings"),
+            row("Apps", [Config.panelKeysKey], "Keyboard shortcuts"),
             Shortcut(section: "Apps", keys: label(modifiers: cmdKey) + ["⇥"], title: "Switch windows on all desktops"),
         ]
         let tiling = Config.tilingKeys
@@ -115,6 +118,17 @@ enum Shortcuts {
         list += Config.frameActions.map { row("Move & Zoom", [$0.combo], $0.name) }
         return list
     }
+
+    static func chips(_ combo: KeyCombo) -> [String] { label(modifiers: combo.modifiers) + [label(key: combo.key)] }
+
+    static let panel = [
+        ("Type", "Search windows, desktops, actions, settings"), ("↑ ↓", "Select, also ⌃N ⌃P and ⌃J ⌃K"),
+        ("↩", "Focus the window or run the action"), ("⌘ ↩", "Bring the window to this desktop"),
+        ("⌘ 1–0", "Switch to a desktop"), ("⌘ ⇧ 1–0", "Move the window to a desktop"), ("⌘ W", "Close the window"),
+        ("⌘ M", "Minimize or restore the window"), ("⌘ Q", "Quit the window's app"), ("⌘ T", "Tile this desktop on / off"),
+        ("⌘ N", "New desktop"), ("⇥", "Windows, Settings, Keys"), ("⌘ ,", "Settings"), ("?", "This list"),
+        ("esc", "Clear, back, close"),
+    ].map { Shortcut(section: "In the Panel", keys: $0.0.split(separator: " ").map(String.init), title: $0.1) }
 
     static var text: String {
         all().map { "\($0.section)\t\($0.keys.joined(separator: " "))\t\($0.title)" }.joined(separator: "\n")
@@ -150,7 +164,7 @@ enum Shortcuts {
 
     static func label(key: Int) -> String {
         let names: [Int: String] = [
-            kVK_Return: "↩", kVK_LeftArrow: "←", kVK_RightArrow: "→", kVK_UpArrow: "↑", kVK_DownArrow: "↓", kVK_Tab: "⇥",
+            kVK_Return: "↩", kVK_Space: "Space", kVK_LeftArrow: "←", kVK_RightArrow: "→", kVK_UpArrow: "↑", kVK_DownArrow: "↓", kVK_Tab: "⇥",
             kVK_ANSI_Grave: "`", kVK_ANSI_Slash: "/", kVK_ANSI_Comma: ",", kVK_ANSI_Minus: "−", kVK_ANSI_Equal: "=",
             kVK_ANSI_LeftBracket: "[", kVK_ANSI_RightBracket: "]",
         ]

@@ -1,18 +1,15 @@
 import AppKit
 
 enum WindowFrame {
-    /// The screen without the menu bar, the notch strip, and makaron's bar, in window server coordinates (origin at
-    /// the top left of the main screen).
+    /// The screen without the menu bar and a visible Dock, in window server coordinates (origin at the top left of
+    /// the main screen).
     static func workArea(of screen: NSScreen) -> CGRect {
-        workArea(visible: screen.visibleFrame, screen: screen.frame, bar: Bar.height(on: screen), mainHeight: NSScreen.screens[0].frame.height)
+        workArea(visible: screen.visibleFrame, mainHeight: NSScreen.screens[0].frame.height)
     }
 
-    /// `visible` and `screen` in Cocoa coordinates (origin at the bottom left of the main screen).
-    static func workArea(visible: CGRect, screen: CGRect, bar: CGFloat, mainHeight: CGFloat) -> CGRect {
-        var area = visible
-        let barBottom = screen.maxY - bar
-        if area.maxY > barBottom { area.size.height -= area.maxY - barBottom }
-        return CGRect(x: area.minX, y: mainHeight - area.maxY, width: area.width, height: area.height)
+    /// `visible` in Cocoa coordinates (origin at the bottom left of the main screen).
+    static func workArea(visible: CGRect, mainHeight: CGFloat) -> CGRect {
+        CGRect(x: visible.minX, y: mainHeight - visible.maxY, width: visible.width, height: visible.height)
     }
 
     /// Moom's grid spacing: `gap` from the edges of the area and between neighbors, half from each side.

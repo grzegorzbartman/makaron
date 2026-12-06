@@ -49,26 +49,6 @@ expect(displays[0].desktop(from: last, step: 1) == first, "next from the last de
 expect(displays[0].desktop(from: fullscreen, step: -1) == first, "previous from a fullscreen Space finds a desktop")
 expect(displays[1].desktop(from: displays[1].spaces[0], step: 1) == nil, "a single desktop has no neighbor")
 
-let content = NSView(frame: NSRect(x: 0, y: 0, width: 1470, height: Config.barHeight))
-let row = NSStackView()
-row.translatesAutoresizingMaskIntoConstraints = false
-content.addSubview(row)
-NSLayoutConstraint.activate([
-    row.leadingAnchor.constraint(equalTo: content.leadingAnchor), row.trailingAnchor.constraint(equalTo: content.trailingAnchor),
-    row.topAnchor.constraint(equalTo: content.topAnchor), row.bottomAnchor.constraint(equalTo: content.bottomAnchor),
-])
-let spaceViews = [3, 0].map { count in
-    SpaceView(number: 1, isCurrent: count > 0, icons: (0..<count).map { _ in IconView(image: NSImage(), label: { "" }) { _ in } }) {}
-}
-let stats = StatsView()
-stats.show(Stats.read())
-row.setViews(spaceViews, in: .leading)
-row.setViews([stats], in: .trailing)
-content.layoutSubtreeIfNeeded()
-expect(spaceViews[0].frame.width < 4 * Config.cellSize, "a Space group is as wide as its icons, not stretched")
-expect(spaceViews[1].frame.minX < content.bounds.midX, "the next Space group stays on the left")
-expect(stats.frame.maxX == content.bounds.maxX, "the stats sit at the right edge")
-
 let area = CGRect(x: 0, y: 30, width: 1000, height: 600)
 expect(WindowFrame.frame(CGRect(x: 0, y: 0, width: 1, height: 1), in: area, gap: 6) == CGRect(x: 6, y: 36, width: 988, height: 588),
        "Fill Screen keeps the gap from every edge")
@@ -76,21 +56,11 @@ let left = WindowFrame.frame(CGRect(x: 0, y: 0, width: 0.5, height: 1), in: area
 let right = WindowFrame.frame(CGRect(x: 0.5, y: 0, width: 0.5, height: 1), in: area, gap: 6)
 expect(right.minX - left.maxX == 6, "two halves leave one gap between them")
 
-let external = CGRect(x: 0, y: 0, width: 1920, height: 1080)
-let plainBar = Bar.height(notchStrip: 0)
-expect(WindowFrame.workArea(visible: external, screen: external, bar: plainBar, mainHeight: 1080) == CGRect(x: 0, y: plainBar, width: 1920, height: 1080 - plainBar),
-       "with the menu bar hidden, the work area starts below the bar at the top")
-let notched = CGRect(x: 0, y: 0, width: 1710, height: 1112)
-let belowNotch = CGRect(x: 0, y: 0, width: 1710, height: 1112 - 39)
-let notchBar = Bar.height(notchStrip: 39)
-expect(notchBar == 39, "a notched screen's bar is exactly the notch strip")
-expect(WindowFrame.workArea(visible: belowNotch, screen: notched, bar: notchBar, mainHeight: 1112).minY == notchBar,
-       "on a notched screen the work area starts right below the notch strip")
-let tallMenuBar = CGRect(x: 0, y: 0, width: 1710, height: 1112 - 50)
-expect(WindowFrame.workArea(visible: tallMenuBar, screen: notched, bar: plainBar, mainHeight: 1112).minY == 50,
-       "a menu bar taller than the bar keeps the area below the menu bar")
-let secondScreen = CGRect(x: 1710, y: 100, width: 1920, height: 1080)
-expect(WindowFrame.workArea(visible: secondScreen, screen: secondScreen, bar: plainBar, mainHeight: 1112).minY == 1112 - 1180 + plainBar,
+let withDock = CGRect(x: 0, y: 70, width: 1710, height: 1112 - 38 - 70)
+expect(WindowFrame.workArea(visible: withDock, mainHeight: 1112) == CGRect(x: 0, y: 38, width: 1710, height: 1004),
+       "the work area leaves out the menu bar and a visible Dock")
+let secondScreen = CGRect(x: 1710, y: 100, width: 1920, height: 1080 - 24)
+expect(WindowFrame.workArea(visible: secondScreen, mainHeight: 1112).minY == 1112 - 1156,
        "a second screen converts to window server coordinates of the main screen")
 expect(left.minX == 6 && right.maxX == 994, "halves keep the gap at the screen edges")
 let moomFrames = Config.frameActions.map(\.frame)
@@ -169,17 +139,24 @@ let conf = "# comment\nMAKARON_CHANNEL=stable\nBATTERY_LOW_THRESHOLD=20 # warn\n
 expect(Config.setting("MAKARON_CHANNEL", in: conf) == "edge", "makaron.conf: the last assignment wins, quotes and comments drop")
 expect(Config.setting("BATTERY_LOW_THRESHOLD", in: conf) == "20", "makaron.conf: a trailing comment drops")
 expect(Config.setting("MISSING", in: conf) == nil, "makaron.conf: a missing key is nil")
-expect(Bundle.main.image(forResource: Config.logoResource) == nil || Bar.logoImage().isTemplate, "the M mark draws in the label color")
 
 let shortcuts = Shortcuts.all()
 expect(!shortcuts.contains { $0.keys.contains("?") }, "every shortcut key has a label")
-expect(shortcuts.contains { $0.keys == ["⌥", "↩"] } && shortcuts.contains { $0.keys == ["⌥", "⇧", "/"] }, "new terminal and overlay are listed")
+expect(shortcuts.contains { $0.keys == ["⌥", "↩"] } && shortcuts.contains { $0.keys == ["⌥", "Space"] }, "new terminal and panel are listed")
 let globalCombos = [Config.backDesktopKey, Config.toggleTilingKey, Config.nextDesktopKey, Config.previousDesktopKey,
-                    Config.moveToNextDesktopKey, Config.moveToPreviousDesktopKey, Config.newTerminalKey, Config.shortcutsKey]
+                    Config.moveToNextDesktopKey, Config.moveToPreviousDesktopKey, Config.newTerminalKey, Config.panelKey, Config.panelKeysKey]
 expect(Set(globalCombos).count == globalCombos.count, "global shortcuts do not collide")
 expect(Set(globalCombos).isDisjoint(with: Config.tilingKeys.map(\.0)), "tiling shortcuts do not take a global one")
 let polish = [kVK_ANSI_A, kVK_ANSI_C, kVK_ANSI_E, kVK_ANSI_L, kVK_ANSI_N, kVK_ANSI_O, kVK_ANSI_S, kVK_ANSI_X, kVK_ANSI_Z]
 let optionOnly = [optionKey, optionKey | shiftKey]
 let allCombos = globalCombos + Config.tilingKeys.map(\.0) + Config.frameActions.map(\.combo)
 expect(!allCombos.contains { optionOnly.contains($0.modifiers) && polish.contains($0.key) }, "no ⌥ shortcut takes a Polish letter")
+expect(Fuzzy.score("saf", in: "Safari Apple") != nil, "search: a prefix matches")
+expect(Fuzzy.score("zolw", in: "Żółw w Safari") != nil, "search: Polish letters match without accents")
+expect(Fuzzy.score("sfr", in: "Safari") != nil && Fuzzy.score("xyz", in: "Safari") == nil, "search: letters in order match, others do not")
+expect(Fuzzy.score("desk 3", in: "Mail desktop 3") != nil && Fuzzy.score("desk 4", in: "Mail desktop 3") == nil, "search: every word must match")
+expect(Fuzzy.score("term", in: "New Terminal Window")! > Fuzzy.score("term", in: "Determine")!, "search: a word start ranks first")
+expect(StatusItem.layoutSymbol(StatusModel(desktop: 2, layout: .dwindle, stats: [], hasUpdate: false, isEnabled: true))
+       != StatusItem.layoutSymbol(StatusModel(desktop: 2, layout: nil, stats: [], hasUpdate: false, isEnabled: true)),
+       "the menu bar item shows whether the desktop tiles")
 exit(failures == 0 ? 0 : 1)

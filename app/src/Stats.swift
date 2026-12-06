@@ -1,17 +1,19 @@
 import AppKit
 
-struct Stat {
+struct Stat: Equatable {
     let text: String
     let isHigh: Bool
+    /// 0...1, the share used.
+    let fraction: Double
 }
 
 // The same numbers as Activity Monitor and Finder.
 enum Stats {
-    static let slots = [("cpu", "CPU"), ("memorychip", "Memory used"), ("internaldrive", "Storage used")]
+    static let slots = [("cpu", "CPU"), ("memorychip", "Memory"), ("internaldrive", "Storage")]
     private static var lastTicks: [UInt32] = [0, 0, 0, 0]
 
     static func read() -> [Stat] {
-        [cpu(), memory(), storage() ?? Stat(text: "–", isHigh: false)]
+        [cpu(), memory(), storage() ?? Stat(text: "–", isHigh: false, fraction: 0)]
     }
 
     // Busy (user, system, nice) ticks over all ticks since the previous read.
@@ -30,7 +32,7 @@ enum Stats {
         let total = delta.reduce(0, +)
         let busy = delta[0] + delta[1] + delta[3]
         let percent = total == 0 ? 0 : min(100, Int((Double(busy) * 100 / Double(total)).rounded()))
-        return Stat(text: "\(percent)%", isHigh: percent >= Config.cpuAlertPercent)
+        return Stat(text: "\(percent)%", isHigh: percent >= Config.cpuAlertPercent, fraction: Double(percent) / 100)
     }
 
     // Activity Monitor's Memory Used: app memory (internal minus purgeable pages), wired, and compressed.
@@ -48,7 +50,8 @@ enum Stats {
         let used = pages * UInt64(vm_kernel_page_size)
         let total = ProcessInfo.processInfo.physicalMemory
         let gib = Double(1 << 30)
-        return Stat(text: "\(Int(Double(used) / gib))/\(Int(Double(total) / gib)) GB", isHigh: used * 100 / total >= Config.memoryAlertPercent)
+        return Stat(text: "\(Int(Double(used) / gib))/\(Int(Double(total) / gib)) GB", isHigh: Int(used * 100 / total) >= Config.memoryAlertPercent,
+                    fraction: Double(used) / Double(total))
     }
 
     // Finder's numbers: purgeable space such as Time Machine local snapshots counts as free, and sizes use
@@ -62,47 +65,11 @@ enum Stats {
         let text = Double(total) >= 1e12
             ? "\(short(used / 1e12))/\(short(Double(total) / 1e12)) TB"
             : "\(Int((used / 1e9).rounded()))/\(Int((Double(total) / 1e9).rounded())) GB"
-        return Stat(text: text, isHigh: Int(used * 100 / Double(total)) >= Config.storageAlertPercent)
+        return Stat(text: text, isHigh: Int(used * 100 / Double(total)) >= Config.storageAlertPercent, fraction: used / Double(total))
     }
 
     private static func short(_ value: Double) -> String {
         let text = String(format: "%.1f", value)
         return text.hasSuffix(".0") ? String(text.dropLast(2)) : text
-    }
-}
-
-final class StatsView: NSStackView {
-    private var labels: [NSTextField] = []
-    private var icons: [NSImageView] = []
-
-    init() {
-        super.init(frame: .zero)
-        spacing = Config.statsSpacing
-        setHuggingPriority(.required, for: .horizontal)
-        for (symbol, name) in Stats.slots {
-            let icon = NSImageView(image: NSImage(systemSymbolName: symbol, accessibilityDescription: name)!
-                .withSymbolConfiguration(.init(pointSize: Config.statsFontSize, weight: .medium))!)
-            let label = NSTextField(labelWithString: "")
-            label.font = .monospacedDigitSystemFont(ofSize: Config.statsFontSize, weight: .medium)
-            addArrangedSubview(icon)
-            addArrangedSubview(label)
-            setCustomSpacing(Config.statsIconSpacing, after: icon)
-            icons.append(icon)
-            labels.append(label)
-        }
-    }
-
-    required init?(coder: NSCoder) { nil }
-
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-    override func mouseDown(with event: NSEvent) { openApp(Config.activityMonitorApp) }
-
-    func show(_ stats: [Stat]) {
-        for (index, stat) in stats.enumerated() {
-            let color: NSColor = stat.isHigh ? .systemRed : .secondaryLabelColor
-            labels[index].stringValue = stat.text
-            labels[index].textColor = color
-            icons[index].contentTintColor = color
-        }
     }
 }
