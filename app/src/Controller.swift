@@ -18,7 +18,7 @@ enum Switch {
 
 enum Command {
     case desktop(Int), adjacentDesktop(Int), lastDesktop, newDesktop, moveToDesktop(Int), moveToAdjacentDesktop(Int)
-    case frame(FrameAction), tiling(Switch), tile(TileCommand)
+    case frame(FrameAction), tiling(Switch), tile(TileCommand), newTerminal, shortcuts
 }
 
 final class Controller {
@@ -332,6 +332,10 @@ final class Controller {
         case .tile(let tileCommand):
             guard let space = currentSpace() else { return }
             tiler.perform(tileCommand, in: space)
+        case .newTerminal:
+            Apps.newTerminal()
+        case .shortcuts:
+            Menu.showShortcuts()
         }
     }
 
@@ -403,6 +407,8 @@ final class Controller {
         list.append((Config.previousDesktopKey, .adjacentDesktop(-1)))
         list.append((Config.moveToNextDesktopKey, .moveToAdjacentDesktop(1)))
         list.append((Config.moveToPreviousDesktopKey, .moveToAdjacentDesktop(-1)))
+        list.append((Config.newTerminalKey, .newTerminal))
+        list.append((Config.shortcutsKey, .shortcuts))
         if let space = currentSpace(), tiler.isTiled(space) { list += Config.tilingKeys }
         for action in Config.frameActions where !list.contains(where: { $0.0 == action.combo }) {
             list.append((action.combo, .frame(action)))

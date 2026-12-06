@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 
 enum CLI {
     static let usage = """
@@ -6,6 +7,7 @@ enum CLI {
 
       list                         Spaces, windows with frames, tiled desktops, the ⌘⇥ list
       restore                      turn the system ⌘⇥ back on after a crash
+      keys                         the shortcuts as tab-separated section, keys, and description
       desktop <n>                  switch to desktop n
       desktop next | previous      switch to the next or previous desktop
       desktop back                 switch to the desktop you came from
@@ -17,9 +19,11 @@ enum CLI {
       tile focus|swap left|right|up|down
       tile dwindle | accordion | float | float-all | zoom | grow | shrink | balance
       tile status                  write the current desktop's layout to ~/Library/Logs/Makaron.log
+      terminal                     open a new Ghostty window on this desktop
+      shortcuts                    show or hide the shortcut overlay
       help                         this text
 
-    Commands other than list, restore, and help go to the running app, which acts on the focused window.
+    Commands other than list, restore, keys, and help go to the running app, which acts on the focused window.
     Exit status 0 means that the command was sent. ~/Library/Logs/Makaron.log shows what the app did.
     """
 
@@ -73,9 +77,88 @@ extension Command {
         case ("tile", "shrink"): (command, length) = (.tile(.resize(-Config.resizeStep)), 2)
         case ("tile", "balance"): (command, length) = (.tile(.balance), 2)
         case ("tile", "status"): (command, length) = (.tile(.status), 2)
+        case ("terminal", _): (command, length) = (.newTerminal, 1)
+        case ("shortcuts", _): (command, length) = (.shortcuts, 1)
         default: (command, length) = (nil, 0)
         }
         guard let command, words.count == length else { return nil }
         self = command
+    }
+}
+
+struct Shortcut: Equatable {
+    let section: String
+    let keys: [String]
+    let title: String
+}
+
+/// The overlay that makaron-help shows, built from the same tables the app registers.
+enum Shortcuts {
+    static func all() -> [Shortcut] {
+        let option = label(modifiers: optionKey)
+        var list = [
+            Shortcut(section: "Desktops", keys: option + ["1–0"], title: "Switch to desktop 1–10"),
+            Shortcut(section: "Desktops", keys: label(modifiers: optionKey | shiftKey) + ["1–0"], title: "Move window to desktop 1–10"),
+            row("Desktops", [Config.previousDesktopKey, Config.nextDesktopKey], "Previous / next desktop"),
+            row("Desktops", [Config.moveToPreviousDesktopKey, Config.moveToNextDesktopKey], "Move window to previous / next desktop"),
+            row("Desktops", [Config.backDesktopKey], "Back to the last desktop"),
+            row("Desktops", [Config.toggleTilingKey], "Tile this desktop on / off"),
+            row("Apps", [Config.newTerminalKey], "New terminal window"),
+            row("Apps", [Config.shortcutsKey], "Show this overlay"),
+            Shortcut(section: "Apps", keys: label(modifiers: cmdKey) + ["⇥"], title: "Switch windows on all desktops"),
+        ]
+        let tiling = Config.tilingKeys
+        for (title, matches) in tilingRows {
+            let combos = tiling.filter { matches($0.1) }.map(\.0)
+            if !combos.isEmpty { list.append(row("Tiled desktops", combos, title)) }
+        }
+        list += Config.frameActions.map { row("Move & Zoom", [$0.combo], $0.name) }
+        return list
+    }
+
+    static var text: String {
+        all().map { "\($0.section)\t\($0.keys.joined(separator: " "))\t\($0.title)" }.joined(separator: "\n")
+    }
+
+    private static let tilingRows: [(String, (Command) -> Bool)] = [
+        ("Focus neighbor window", { if case .tile(.focus) = $0 { true } else { false } }),
+        ("Swap with neighbor window", { if case .tile(.swap) = $0 { true } else { false } }),
+        ("Dwindle, again to turn the split", { if case .tile(.layout(.dwindle)) = $0 { true } else { false } }),
+        ("Accordion", { if case .tile(.layout(.accordion)) = $0 { true } else { false } }),
+        ("Float / tile window", { if case .tile(.toggleFloat) = $0 { true } else { false } }),
+        ("Float / tile all windows", { if case .tile(.toggleFloatAll) = $0 { true } else { false } }),
+        ("Zoom window", { if case .tile(.zoom) = $0 { true } else { false } }),
+        ("Shrink / grow window", { if case .tile(.resize) = $0 { true } else { false } }),
+        ("Balance sizes", { if case .tile(.balance) = $0 { true } else { false } }),
+    ]
+
+    /// Combos with equal modifiers share one modifier chip: ⌃⌥ ← → ↑ ↓.
+    private static func row(_ section: String, _ combos: [KeyCombo], _ title: String) -> Shortcut {
+        var keys: [String] = []
+        var last: Int?
+        for combo in combos {
+            if combo.modifiers != last { keys += label(modifiers: combo.modifiers) }
+            keys.append(label(key: combo.key))
+            last = combo.modifiers
+        }
+        return Shortcut(section: section, keys: keys, title: title)
+    }
+
+    static func label(modifiers: Int) -> [String] {
+        [(controlKey, "⌃"), (optionKey, "⌥"), (shiftKey, "⇧"), (cmdKey, "⌘")].filter { modifiers & $0.0 != 0 }.map(\.1)
+    }
+
+    static func label(key: Int) -> String {
+        let names: [Int: String] = [
+            kVK_Return: "↩", kVK_LeftArrow: "←", kVK_RightArrow: "→", kVK_UpArrow: "↑", kVK_DownArrow: "↓", kVK_Tab: "⇥",
+            kVK_ANSI_Grave: "`", kVK_ANSI_Slash: "/", kVK_ANSI_Comma: ",", kVK_ANSI_Minus: "−", kVK_ANSI_Equal: "=",
+            kVK_ANSI_LeftBracket: "[", kVK_ANSI_RightBracket: "]",
+        ]
+        let letters = [kVK_ANSI_A, kVK_ANSI_B, kVK_ANSI_C, kVK_ANSI_D, kVK_ANSI_E, kVK_ANSI_F, kVK_ANSI_G, kVK_ANSI_H, kVK_ANSI_I,
+                       kVK_ANSI_J, kVK_ANSI_K, kVK_ANSI_L, kVK_ANSI_M, kVK_ANSI_N, kVK_ANSI_O, kVK_ANSI_P, kVK_ANSI_Q, kVK_ANSI_R,
+                       kVK_ANSI_S, kVK_ANSI_T, kVK_ANSI_U, kVK_ANSI_V, kVK_ANSI_W, kVK_ANSI_X, kVK_ANSI_Y, kVK_ANSI_Z]
+        if let index = letters.firstIndex(of: key) { return String(UnicodeScalar(UInt8(65 + index))) }
+        if let index = Config.desktopKeys.firstIndex(of: key) { return String((index + 1) % 10) }
+        return names[key] ?? "?"
     }
 }

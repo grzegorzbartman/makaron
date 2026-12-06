@@ -32,7 +32,8 @@ final class Bar {
     init(screen: NSScreen, controller: Controller) {
         self.screen = screen
         self.controller = controller
-        let frame = NSRect(x: screen.frame.minX, y: screen.frame.maxY - Config.barHeight, width: screen.frame.width, height: Config.barHeight)
+        let height = Bar.height(on: screen)
+        let frame = NSRect(x: screen.frame.minX, y: screen.frame.maxY - height, width: screen.frame.width, height: height)
         panel = BarPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.dockWindow)) + 1)
         panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
@@ -44,7 +45,7 @@ final class Bar {
 
         let trash = FileManager.default.urls(for: .trashDirectory, in: .userDomainMask)[0]
         let missionControl = IconView(image: Bar.symbol(Config.missionControlSymbol), label: { "Mission Control" },
-                                      size: NSSize(width: Config.cornerWidth, height: Config.barHeight)) { _ in
+                                      size: NSSize(width: Config.cornerWidth, height: height)) { _ in
             openApp(Config.missionControlApp)
         }
         windowsButton = IconView(image: Bar.symbol(Config.windowsSymbol), label: { "Windows" }) { [unowned controller] view in
@@ -54,7 +55,7 @@ final class Bar {
                         rightClick: { [unowned controller] view in controller.showMakaronMenu(from: view) }) { _ in Menu.showShortcuts() }
         cornerLine.boxType = .separator
         cornerLine.widthAnchor.constraint(equalToConstant: 1).isActive = true
-        cornerLine.heightAnchor.constraint(equalToConstant: Config.barHeight).isActive = true
+        cornerLine.heightAnchor.constraint(equalToConstant: height).isActive = true
         trailing = [
             IconView(image: Bar.symbol(Config.trashSymbol), label: { "Trash" }) { _ in NSWorkspace.shared.open(trash) },
             windowsButton,
@@ -68,7 +69,7 @@ final class Bar {
         separator.heightAnchor.constraint(equalToConstant: Config.separatorHeight).isActive = true
 
         let glass = NSGlassEffectView()
-        let content = NSView()
+        let content = BarContentView()
         glass.contentView = content
         panel.contentView = glass
         let line = NSBox()
@@ -153,6 +154,14 @@ final class Bar {
         spaces.forEach { row.setCustomSpacing(Config.spaceSpacing, after: $0) }
     }
 
+    static func height(on screen: NSScreen) -> CGFloat {
+        height(notchStrip: screen.safeAreaInsets.top)
+    }
+
+    static func height(notchStrip: CGFloat) -> CGFloat {
+        notchStrip > 0 ? notchStrip + Config.notchOverhang : Config.barHeight
+    }
+
     // The outline M, drawn in the label color for light and dark mode.
     static func logoImage() -> NSImage {
         guard let image = Bundle.main.image(forResource: Config.logoResource) else { return symbol("m.square") }
@@ -183,6 +192,16 @@ final class Bar {
         return SpaceView(number: space.desktop, isCurrent: isCurrent, icons: icons) { [unowned controller] in
             controller.switchTo(space)
         }
+    }
+}
+
+/// The items sit on the bar's middle line. A click above or below one, such as in the strip below the notch that
+/// the revealed menu bar leaves free, goes to the item in that column.
+final class BarContentView: NSView {
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        let local = convert(point, from: superview)
+        guard bounds.contains(local) else { return nil }
+        return super.hitTest(convert(NSPoint(x: local.x, y: bounds.midY), to: superview)) ?? super.hitTest(point)
     }
 }
 

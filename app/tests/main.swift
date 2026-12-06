@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 
 var failures = 0
 
@@ -76,17 +77,20 @@ let right = WindowFrame.frame(CGRect(x: 0.5, y: 0, width: 0.5, height: 1), in: a
 expect(right.minX - left.maxX == 6, "two halves leave one gap between them")
 
 let external = CGRect(x: 0, y: 0, width: 1920, height: 1080)
-expect(WindowFrame.workArea(visible: external, screen: external, mainHeight: 1080) == CGRect(x: 0, y: Config.barHeight, width: 1920, height: 1080 - Config.barHeight),
+let plainBar = Bar.height(notchStrip: 0)
+expect(WindowFrame.workArea(visible: external, screen: external, bar: plainBar, mainHeight: 1080) == CGRect(x: 0, y: plainBar, width: 1920, height: 1080 - plainBar),
        "with the menu bar hidden, the work area starts below the bar at the top")
 let notched = CGRect(x: 0, y: 0, width: 1710, height: 1112)
 let belowNotch = CGRect(x: 0, y: 0, width: 1710, height: 1112 - 39)
-expect(WindowFrame.workArea(visible: belowNotch, screen: notched, mainHeight: 1112).minY == Config.barHeight,
-       "a notch strip shorter than the bar still leaves the area below the bar")
+let notchBar = Bar.height(notchStrip: 39)
+expect(notchBar == 39 + Config.notchOverhang, "a notched screen's bar fills the strip and reaches below it")
+expect(WindowFrame.workArea(visible: belowNotch, screen: notched, bar: notchBar, mainHeight: 1112).minY == notchBar,
+       "on a notched screen the work area starts below the overhang")
 let tallMenuBar = CGRect(x: 0, y: 0, width: 1710, height: 1112 - 50)
-expect(WindowFrame.workArea(visible: tallMenuBar, screen: notched, mainHeight: 1112).minY == 50,
+expect(WindowFrame.workArea(visible: tallMenuBar, screen: notched, bar: plainBar, mainHeight: 1112).minY == 50,
        "a menu bar taller than the bar keeps the area below the menu bar")
 let secondScreen = CGRect(x: 1710, y: 100, width: 1920, height: 1080)
-expect(WindowFrame.workArea(visible: secondScreen, screen: secondScreen, mainHeight: 1112).minY == 1112 - 1180 + Config.barHeight,
+expect(WindowFrame.workArea(visible: secondScreen, screen: secondScreen, bar: plainBar, mainHeight: 1112).minY == 1112 - 1180 + plainBar,
        "a second screen converts to window server coordinates of the main screen")
 expect(left.minX == 6 && right.maxX == 994, "halves keep the gap at the screen edges")
 let moomFrames = Config.frameActions.map(\.frame)
@@ -171,4 +175,16 @@ expect(Config.setting("MAKARON_CHANNEL", in: conf) == "edge", "makaron.conf: the
 expect(Config.setting("BATTERY_LOW_THRESHOLD", in: conf) == "20", "makaron.conf: a trailing comment drops")
 expect(Config.setting("MISSING", in: conf) == nil, "makaron.conf: a missing key is nil")
 expect(Bundle.main.image(forResource: Config.logoResource) == nil || Bar.logoImage().isTemplate, "the M mark draws in the label color")
+
+let shortcuts = Shortcuts.all()
+expect(!shortcuts.contains { $0.keys.contains("?") }, "every shortcut key has a label")
+expect(shortcuts.contains { $0.keys == ["⌥", "↩"] } && shortcuts.contains { $0.keys == ["⌥", "⇧", "/"] }, "new terminal and overlay are listed")
+let globalCombos = [Config.backDesktopKey, Config.toggleTilingKey, Config.nextDesktopKey, Config.previousDesktopKey,
+                    Config.moveToNextDesktopKey, Config.moveToPreviousDesktopKey, Config.newTerminalKey, Config.shortcutsKey]
+expect(Set(globalCombos).count == globalCombos.count, "global shortcuts do not collide")
+expect(Set(globalCombos).isDisjoint(with: Config.tilingKeys.map(\.0)), "tiling shortcuts do not take a global one")
+let polish = [kVK_ANSI_A, kVK_ANSI_C, kVK_ANSI_E, kVK_ANSI_L, kVK_ANSI_N, kVK_ANSI_O, kVK_ANSI_S, kVK_ANSI_X, kVK_ANSI_Z]
+let optionOnly = [optionKey, optionKey | shiftKey]
+let allCombos = globalCombos + Config.tilingKeys.map(\.0) + Config.frameActions.map(\.combo)
+expect(!allCombos.contains { optionOnly.contains($0.modifiers) && polish.contains($0.key) }, "no ⌥ shortcut takes a Polish letter")
 exit(failures == 0 ? 0 : 1)

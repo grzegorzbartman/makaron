@@ -65,6 +65,9 @@ case nil:
 case "list", "--list":
     printList()
     exit(0)
+case "keys":
+    print(Shortcuts.text)
+    exit(0)
 case "restore", "--restore":
     setSystemCommandTab(enabled: true)
     print("system ⌘⇥ enabled")

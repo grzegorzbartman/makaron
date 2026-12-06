@@ -1,7 +1,6 @@
 #!/bin/bash
-# Keyboard shortcut overlay: parses the live AeroSpace config (user overrides
-# included) into HTML and shows it in the makaron-help-window glass panel.
-# Bound to alt-shift-slash; pressing it again closes the panel.
+# Keyboard shortcut overlay: renders `Makaron keys` (the shortcuts the app registers) as HTML and shows it in
+# the makaron-help-window glass panel. Bound to alt-shift-slash; pressing it again closes the panel.
 # --print-html writes the HTML to stdout (used by tests).
 
 MAKARON_PATH="${MAKARON_PATH:-$HOME/.local/share/makaron}"
@@ -17,152 +16,21 @@ if [ "$PRINT_ONLY" = "false" ] && pkill -x makaron-help-window 2>/dev/null; then
     exit 0
 fi
 
-CONF="${MAKARON_HELP_CONFIG:-}"
-if [ -z "$CONF" ]; then
-    CONF=$(readlink "$HOME/.aerospace.toml" 2>/dev/null)
-    [ -f "$CONF" ] || CONF="$HOME/.aerospace.toml"
-    [ -f "$CONF" ] || CONF="$MAKARON_PATH/configs/aerospace/.aerospace.toml"
-fi
-
-# shellcheck disable=SC1090
-[ -f "$HOME/.config/makaron/makaron.conf" ] && source "$HOME/.config/makaron/makaron.conf"
-
-_sym() {
-    case "$1" in
-        alt) printf '⌥' ;; shift) printf '⇧' ;; ctrl) printf '⌃' ;; cmd) printf '⌘' ;;
-        slash) printf '/' ;; comma) printf ',' ;; period) printf '.' ;;
-        minus) printf '−' ;; equal) printf '=' ;; backtick) printf '`' ;;
-        semicolon) printf ';' ;; quote) printf "'" ;; backslash) printf '\\' ;;
-        enter) printf '↩' ;; esc) printf 'esc' ;; space) printf 'space' ;;
-        tab) printf '⇥' ;; backspace) printf '⌫' ;;
-        left) printf '←' ;; down) printf '↓' ;; up) printf '↑' ;; right) printf '→' ;;
-        [a-z]) printf '%s' "$1" | tr 'a-z' 'A-Z' ;;
-        *) printf '%s' "$1" ;;
-    esac
-}
-
-_chips() {
-    local out="" part
-    for part in $(printf '%s' "$1" | tr '-' ' '); do
-        out="$out<kbd>$(_sym "$part")</kbd>"
-    done
-    printf '%s' "$out"
-}
+APP_BIN="${MAKARON_APP_BIN:-$HOME/Applications/Makaron.app/Contents/MacOS/Makaron}"
+[ -x "$APP_BIN" ] || APP_BIN="$MAKARON_PATH/app/build/Makaron.app/Contents/MacOS/Makaron"
+KEYS=$("$APP_BIN" keys 2>/dev/null)
 
 _esc_html() { printf '%s' "$1" | sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g'; }
 
-_row() { printf '<div class="row"><span class="keys">%s</span><span class="d">%s</span></div>' "$1" "$2"; }
-
-# Extract "mode<TAB>key<TAB>first-command" from the binding tables
-BINDINGS=$(awk '
-    /^\[mode\.main\.binding\]/ { m = "main"; next }
-    /^\[mode\.service\.binding\]/ { m = "service"; next }
-    /^\[/ { m = ""; next }
-    m != "" && $0 ~ /^[ \t]*[a-zA-Z0-9-]+[ \t]*=/ {
-        line = $0; sub(/^[ \t]+/, "", line)
-        key = line; sub(/[ \t]*=.*/, "", key)
-        val = line; sub(/^[^=]*=[ \t]*/, "", val)
-        if (match(val, /'\''[^'\'']*'\''/)) val = substr(val, RSTART + 1, RLENGTH - 2)
-        print m "\t" key "\t" val
-    }
-' "$CONF")
-
-SEC_WS="" SEC_MOVE="" SEC_FOCUS="" SEC_LAYOUT="" SEC_APPS="" SEC_SERVICE="" SEC_OTHER=""
-SERVICE_ENTRY=""
-GO_KEYS="" GO_MODS="" GO_OK=true
-MV_KEYS="" MV_MODS="" MV_OK=true
-
-_mods_of() { printf '%s' "${1%-*}"; }
-_last_of() { printf '%s' "${1##*-}"; }
-
-while IFS=$'\t' read -r mode key cmd; do
-    [ -z "$key" ] && continue
-    chips=$(_chips "$key")
-
-    if [ "$mode" = "service" ]; then
-        case "$cmd" in
-            reload-config) d="Reload AeroSpace config" ;;
-            flatten-workspace-tree) d="Reset layout" ;;
-            "layout floating tiling") d="Toggle floating" ;;
-            close-all-windows-but-current) d="Close all other windows" ;;
-            "join-with left") d="Join with window on the left" ;;
-            "join-with down") d="Join with window below" ;;
-            "join-with up") d="Join with window above" ;;
-            "join-with right") d="Join with window on the right" ;;
-            "volume down") d="Volume down" ;;
-            "volume up") d="Volume up" ;;
-            "volume set 0") d="Mute" ;;
-            *) d="<code>$(_esc_html "$cmd")</code>" ;;
-        esac
-        SEC_SERVICE="$SEC_SERVICE$(_row "$chips" "$d")"
-        continue
-    fi
-
-    case "$cmd" in
-        "mode service") SERVICE_ENTRY="$chips" ;;
-        workspace-back-and-forth) SEC_WS="$SEC_WS$(_row "$chips" "Back to previous workspace")" ;;
-        "workspace next") SEC_WS="$SEC_WS$(_row "$chips" "Next workspace")" ;;
-        "workspace prev") SEC_WS="$SEC_WS$(_row "$chips" "Previous workspace")" ;;
-        workspace\ *)
-            ws="${cmd#workspace }"
-            if [ -z "$GO_MODS" ]; then GO_MODS=$(_mods_of "$key"); fi
-            [ "$(_mods_of "$key")" != "$GO_MODS" ] && GO_OK=false
-            GO_KEYS="$GO_KEYS$key=$ws " ;;
-        "move-node-to-workspace next") SEC_MOVE="$SEC_MOVE$(_row "$chips" "To next workspace")" ;;
-        "move-node-to-workspace prev") SEC_MOVE="$SEC_MOVE$(_row "$chips" "To previous workspace")" ;;
-        move-node-to-workspace\ *)
-            ws="${cmd#move-node-to-workspace }"
-            if [ -z "$MV_MODS" ]; then MV_MODS=$(_mods_of "$key"); fi
-            [ "$(_mods_of "$key")" != "$MV_MODS" ] && MV_OK=false
-            MV_KEYS="$MV_KEYS$key=$ws " ;;
-        "move-node-to-monitor left") SEC_MOVE="$SEC_MOVE$(_row "$chips" "To left monitor")" ;;
-        "move-node-to-monitor right") SEC_MOVE="$SEC_MOVE$(_row "$chips" "To right monitor")" ;;
-        move-node-to-monitor\ *) SEC_MOVE="$SEC_MOVE$(_row "$chips" "To monitor ${cmd#move-node-to-monitor }")" ;;
-        "move left") SEC_MOVE="$SEC_MOVE$(_row "$chips" "Move left")" ;;
-        "move down") SEC_MOVE="$SEC_MOVE$(_row "$chips" "Move down")" ;;
-        "move up") SEC_MOVE="$SEC_MOVE$(_row "$chips" "Move up")" ;;
-        "move right") SEC_MOVE="$SEC_MOVE$(_row "$chips" "Move right")" ;;
-        "focus left") SEC_FOCUS="$SEC_FOCUS$(_row "$chips" "Focus window left")" ;;
-        "focus down") SEC_FOCUS="$SEC_FOCUS$(_row "$chips" "Focus window below")" ;;
-        "focus up") SEC_FOCUS="$SEC_FOCUS$(_row "$chips" "Focus window above")" ;;
-        "focus right") SEC_FOCUS="$SEC_FOCUS$(_row "$chips" "Focus window right")" ;;
-        "focus-monitor next") SEC_FOCUS="$SEC_FOCUS$(_row "$chips" "Focus next monitor")" ;;
-        "focus-monitor prev") SEC_FOCUS="$SEC_FOCUS$(_row "$chips" "Focus previous monitor")" ;;
-        resize\ smart\ -*) SEC_FOCUS="$SEC_FOCUS$(_row "$chips" "Shrink window")" ;;
-        resize\ smart\ +*) SEC_FOCUS="$SEC_FOCUS$(_row "$chips" "Grow window")" ;;
-        balance-sizes) SEC_FOCUS="$SEC_FOCUS$(_row "$chips" "Equalize window sizes")" ;;
-        "layout tiles horizontal vertical") SEC_LAYOUT="$SEC_LAYOUT$(_row "$chips" "Tile windows (toggle orientation)")" ;;
-        "layout accordion horizontal vertical") SEC_LAYOUT="$SEC_LAYOUT$(_row "$chips" "Accordion (toggle orientation)")" ;;
-        "layout floating tiling") SEC_LAYOUT="$SEC_LAYOUT$(_row "$chips" "Toggle floating for window")" ;;
-        fullscreen|fullscreen\ --no-outer-gaps) SEC_LAYOUT="$SEC_LAYOUT$(_row "$chips" "Fullscreen (monocle)")" ;;
-        *new-terminal.sh*) SEC_APPS="$SEC_APPS$(_row "$chips" "New terminal window")" ;;
-        *float-all-toggle.sh*) SEC_LAYOUT="$SEC_LAYOUT$(_row "$chips" "Float / unfloat all windows")" ;;
-        *makaron-gaps-toggle*) SEC_LAYOUT="$SEC_LAYOUT$(_row "$chips" "Toggle window gaps on / off")" ;;
-        *makaron-help*) SEC_APPS="$SEC_APPS$(_row "$chips" "Show this overlay")" ;;
-        *) SEC_OTHER="$SEC_OTHER$(_row "$chips" "<code>$(_esc_html "$cmd")</code>")" ;;
-    esac
-done <<< "$BINDINGS"
-
-# Collapse per-workspace rows into one line when the modifiers are uniform
-_emit_ws_group() {
-    local keys="$1" mods="$2" ok="$3" desc="$4" secvar="$5" pair labels="" chips row=""
-    local n
-    n=$(printf '%s' "$keys" | wc -w | tr -d ' ')
-    if [ "$ok" = "true" ] && [ "$n" -ge 4 ]; then
-        for pair in $keys; do labels="$labels$(_sym "$(_last_of "${pair%%=*}")") "; done
-        labels=$(printf '%s' "$labels" | sed 's/ $//; s/^1 2 3 4 5 6 7 8 9 0/1–0/')
-        chips=$(_chips "$mods")
-        for l in $labels; do chips="$chips<kbd>$l</kbd>"; done
-        row=$(_row "$chips" "$desc")
-    else
-        for pair in $keys; do
-            row="$row$(_row "$(_chips "${pair%%=*}")" "$desc ${pair##*=}")"
-        done
-    fi
-    eval "$secvar=\"\$row\$$secvar\""
+_rows() {
+    local section keys title chips key
+    while IFS=$'\t' read -r section keys title; do
+        [ "$section" = "$1" ] || continue
+        chips=""
+        for key in $keys; do chips="$chips<kbd>$(_esc_html "$key")</kbd>"; done
+        printf '<div class="row"><span class="keys">%s</span><span class="d">%s</span></div>' "$chips" "$(_esc_html "$title")"
+    done <<< "$KEYS"
 }
-[ -n "$GO_KEYS" ] && _emit_ws_group "$GO_KEYS" "$GO_MODS" "$GO_OK" "Go to workspace" SEC_WS
-[ -n "$MV_KEYS" ] && _emit_ws_group "$MV_KEYS" "$MV_MODS" "$MV_OK" "To workspace" SEC_MOVE
 
 _section() { [ -n "$2" ] && printf '<section><h2>%s</h2>%s</section>' "$1" "$2"; }
 
@@ -174,8 +42,7 @@ if [ -f "$LOGO_FILE" ]; then
 else
     LOGO_HTML='<span class="wordmark">Makaron</span>'
 fi
-SERVICE_HEAD="Service mode"
-[ -n "$SERVICE_ENTRY" ] && SERVICE_HEAD="Service mode <span class=\"entry\">${SERVICE_ENTRY} then</span>"
+[ -n "$KEYS" ] || LOGO_HTML="$LOGO_HTML<p>Makaron.app is not installed, so there are no shortcuts to show.</p>"
 
 mkdir -p "$STATE_DIR"
 OUT="$HTML_FILE"
@@ -221,9 +88,9 @@ ${LOGO_HTML}
 <span class="ht">Keyboard Shortcuts</span>
 </header>
 <main>
-<div>$(_section "Workspaces" "$SEC_WS")$(_section "Move windows" "$SEC_MOVE")</div>
-<div>$(_section "Focus &amp; resize" "$SEC_FOCUS")$(_section "Layouts" "$SEC_LAYOUT")</div>
-<div>$(_section "Apps" "$SEC_APPS")$(_section "$SERVICE_HEAD" "$SEC_SERVICE")$(_section "Other" "$SEC_OTHER")</div>
+<div>$(_section "Desktops" "$(_rows Desktops)")$(_section "Apps" "$(_rows Apps)")</div>
+<div>$(_section "Tiled desktops (⌥⇧T)" "$(_rows "Tiled desktops")")</div>
+<div>$(_section "Move &amp; Zoom (desktops without tiling)" "$(_rows "Move & Zoom")")</div>
 </main>
 <footer><span>${VERSION}</span><span>esc to close</span></footer>
 </body></html>

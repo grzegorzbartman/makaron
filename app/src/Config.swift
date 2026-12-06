@@ -8,33 +8,36 @@ private func unit(_ x: CGFloat, _ y: CGFloat, _ width: CGFloat, _ height: CGFloa
 
 enum Config {
     static let barHeight: CGFloat = 40
-    static let cellSize: CGFloat = 36
-    static let iconSize: CGFloat = 28
+    /// The autohidden menu bar slides out over the whole notch strip on hover and draws above every other window,
+    /// so on a notched screen the bar reaches this far below the strip, and a click there still lands.
+    static let notchOverhang: CGFloat = 8
+    static let cellSize: CGFloat = 26
+    static let iconSize: CGFloat = 20
     static let dotSize: CGFloat = 4
     static let dotAlpha: CGFloat = 0.7
     static let hoverAlpha: CGFloat = 0.1
-    static let hoverCornerRadius: CGFloat = 7
+    static let hoverCornerRadius: CGFloat = 6
     static let focusFillAlpha: CGFloat = 0.16
-    static let focusLineWidth: CGFloat = 14
+    static let focusLineWidth: CGFloat = 10
     static let focusLineHeight: CGFloat = 2
     static let focusLineAlpha: CGFloat = 0.85
-    static let spaceHeight: CGFloat = 38
-    static let spaceCornerRadius: CGFloat = 9
-    static let spaceNumberSymbolSize: CGFloat = 17
-    static let spaceNumberPadding: CGFloat = 6
+    static let spaceHeight: CGFloat = 30
+    static let spaceCornerRadius: CGFloat = 8
+    static let spaceNumberSymbolSize: CGFloat = 14
+    static let spaceNumberPadding: CGFloat = 5
     static let spaceNumberGap: CGFloat = 3
     // SF Symbols has numbered squares from 0.square to 50.square.
     static let maxNumberedSymbol = 50
     static let spaceIconPadding: CGFloat = 1
     static let currentSpaceFillAlpha: CGFloat = 0.12
-    static let spaceSpacing: CGFloat = 8
-    static let statsGap: CGFloat = 16
-    static let cornerWidth: CGFloat = 40
+    static let spaceSpacing: CGFloat = 4
+    static let statsGap: CGFloat = 10
+    static let cornerWidth: CGFloat = 32
     static let badgeFontSize: CGFloat = 9
     static let badgeHeight: CGFloat = 13
     static let badgeTextPadding: CGFloat = 6
     static let itemSpacing: CGFloat = 2
-    static let groupSpacing: CGFloat = 8
+    static let groupSpacing: CGFloat = 6
     static let edgePadding: CGFloat = 8
     static let separatorHeight: CGFloat = 22
     static let menuOffset: CGFloat = 6
@@ -44,7 +47,7 @@ enum Config {
     static let hoverLabelCornerRadius: CGFloat = 7
     static let hoverLabelGap: CGFloat = 6
     static let favoritesSymbol = "star"
-    static let favoritesSymbolSize: CGFloat = 18
+    static let favoritesSymbolSize: CGFloat = 15
     static let menuIconSize: CGFloat = 18
     static let runningDotSize: CGFloat = 5
     // ⌥1 to ⌥9 switch to desktops 1 to 9, ⌥0 to desktop 10.
@@ -96,6 +99,9 @@ enum Config {
         (KeyCombo(key: kVK_ANSI_B, modifiers: optionKey), .tile(.balance)),
     ]
     static let toggleTilingKey = KeyCombo(key: kVK_ANSI_T, modifiers: optionKey | shiftKey)
+    static let newTerminalKey = KeyCombo(key: kVK_Return, modifiers: optionKey)
+    static let shortcutsKey = KeyCombo(key: kVK_ANSI_Slash, modifiers: optionKey | shiftKey)
+    static let newTerminalActivateDelay: TimeInterval = 0.3
     static let backDesktopKey = KeyCombo(key: kVK_ANSI_Grave, modifiers: optionKey)
     static let nextDesktopKey = KeyCombo(key: kVK_RightArrow, modifiers: optionKey)
     static let previousDesktopKey = KeyCombo(key: kVK_LeftArrow, modifiers: optionKey)
@@ -117,7 +123,7 @@ enum Config {
     static let newDesktopWait: TimeInterval = 2
     static let newDesktopPollInterval: TimeInterval = 0.1
     static let newDesktopSymbol = "plus"
-    static let newDesktopSymbolSize: CGFloat = 13
+    static let newDesktopSymbolSize: CGFloat = 11
     static let layoutRetryDelay: TimeInterval = 0.3
     static let edgeTolerance: CGFloat = 2
     static let ownChangeQuietTime: TimeInterval = 0.4
@@ -137,7 +143,7 @@ enum Config {
     static let grabDelay: TimeInterval = 0.1
     static let dragSwitchDelay: TimeInterval = 0.5
     static let statsFontSize: CGFloat = 12
-    static let statsSpacing: CGFloat = 10
+    static let statsSpacing: CGFloat = 7
     static let statsIconSpacing: CGFloat = 3
     static let statsInterval: TimeInterval = 5
     static let cpuAlertPercent = 80
@@ -151,7 +157,7 @@ enum Config {
     static let batteryLowPercent = 20
     static let volumeHighlightTime: TimeInterval = 3
     static let logoResource = "makaron-m"
-    static let logoSize: CGFloat = 20
+    static let logoSize: CGFloat = 17
     static let updatePillColor = NSColor(srgbRed: 0xF5 / 255, green: 0x9E / 255, blue: 0x0B / 255, alpha: 1)
     static let updatePillTextColor = NSColor(srgbRed: 0x1C / 255, green: 0x1C / 255, blue: 0x1E / 255, alpha: 1)
     static let updatePillFontSize: CGFloat = 12
@@ -226,8 +232,9 @@ enum SwitcherSetting: String, CaseIterable {
         }
     }
 
+    /// ⌘⇥ lists every desktop unless the user turns it off.
     var isOn: Bool {
-        get { UserDefaults.standard.bool(forKey: rawValue) }
+        get { UserDefaults.standard.object(forKey: rawValue) as? Bool ?? (self == .showAllSpaces) }
         nonmutating set { UserDefaults.standard.set(newValue, forKey: rawValue) }
     }
 }
