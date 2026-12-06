@@ -53,7 +53,7 @@ macOS asks two questions the first time:
 
 The installer builds Makaron.app from the source in `app/` on your Mac, signs it with a local certificate, and adds a LaunchAgent. `makaron-ui-full` starts the app, and the LaunchAgent starts it at every login. It uses the desktops that macOS already has in Mission Control. It needs only the Accessibility permission.
 
-- **Menu bar item.** Shows the current desktop's name, or its number, and whether the desktop tiles. It can also show CPU, memory, and storage.
+- **Menu bar item.** Shows the current desktop's name, or its number, and whether the desktop tiles. It can also show every desktop number with the current one filled, like SketchyBar did, and CPU, memory, and storage. Turn these on in the panel settings.
 - **Makaron panel.** Opens with `⌥Space`, a click on the menu bar item, or Makaron in Spotlight. See [The Makaron panel](#the-makaron-panel).
 - **Desktop names.** Press `⌘R` in the panel to name a desktop, for example "Development" or "Komunikacja". The name stays with the desktop when you reorder desktops in Mission Control.
 - **Tiling per desktop.** Press `⌥⇧T` to tile the current desktop as dwindle or accordion, like Hyprland and AeroSpace do.
@@ -107,7 +107,7 @@ Press `⌥Space`, click the menu bar item, or open Makaron from Spotlight. If Ma
 | `?` | All shortcuts |
 | `esc` | Clear the search, go back, or close |
 
-**Settings** (`⌘,`) turn the numbers in the menu bar on or off, set the ⌘⇥ options, show or hide the Dock, turn tiling on for this desktop, and name each desktop. Tiling and Move & Zoom always use the space that the Dock leaves free.
+**Settings** (`⌘,`) choose what the menu bar item shows: every desktop number, CPU, memory, and storage. They set the ⌘⇥ options, show or hide the Dock, turn tiling on for this desktop, and name each desktop. Tiling and Move & Zoom always use the space that the Dock leaves free.
 
 ## Keyboard shortcuts
 

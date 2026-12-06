@@ -316,7 +316,9 @@ final class Controller {
             tiler.update(displays)
         }
         let space = isEnabled ? currentSpace() : nil
-        statusItem.show(StatusModel(desktop: space?.desktop, name: space.flatMap { names[$0.uuid] }, layout: space.flatMap(tiler.layout), stats: stats,
+        let desktops = space.flatMap { space in displays.first { $0.spaces.contains(space) } }?.spaces.compactMap(\.desktop) ?? []
+        statusItem.show(StatusModel(desktop: space?.desktop, desktops: desktops, name: space.flatMap { names[$0.uuid] },
+                                    layout: space.flatMap(tiler.layout), stats: stats,
                                     hasUpdate: updater.availableUpdate != nil, isEnabled: isEnabled))
     }
 
