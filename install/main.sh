@@ -101,15 +101,6 @@ else
 fi
 check_app "Ghostty" || true
 
-if [ -f "$HOME/.config/makaron/packages.conf" ]; then
-    source "$HOME/.config/makaron/packages.conf"
-    if [ -n "$MAKARON_PACKAGES" ]; then
-        _pkg_count=$(echo "$MAKARON_PACKAGES" | wc -w | xargs)
-        echo ""
-        echo "Optional: $_pkg_count packages selected"
-    fi
-fi
-
 echo ""
 
 if [ "$INSTALL_FAILED" -eq 1 ]; then

@@ -5,7 +5,7 @@
 Makaron is a macOS desktop environment manager for focused, keyboard-driven work. Its core is **Makaron.app**
 (`app/`), built from source on the user's Mac: a menu bar item, the keyboard-driven Makaron panel (`⌥Space`),
 tiling per desktop, Move & Zoom, and the ⌘⇥ window switcher, all on the **native macOS desktops (Spaces)** that
-Mission Control manages. Around it Makaron installs Ghostty, optional terminal and developer tools, and macOS
+Mission Control manages. Around it Makaron installs Homebrew, gum, jq, Ghostty, and macOS
 settings, and keeps them current with `makaron-update` and migrations.
 
 Makaron once ran AeroSpace and SketchyBar. Migration `1796555143.sh` replaced them; `stop_legacy_ui` in
@@ -154,7 +154,7 @@ All commands are in `bin/` and added to `$PATH` during install.
 - `makaron-ui-full` / `makaron-ui-stop` - Start Makaron.app (LaunchAgent `io.github.grzegorzbartman.makaron`, enabled) or stop it (disabled, so it stays off at login). Mode persisted in `~/.local/state/makaron/ui-mode`.
 - `makaron-ui-helpers` - Shared library: UI mode state, start/stop of the app, `stop_legacy_ui`, menu bar and Dock helpers.
 - `makaron-update` - Resets the installed repo to the latest release tag (`stable`, default) or `origin/main` (`edge`), runs migrations, rebuilds Makaron.app when `app/` changed (tree hash in `~/.local/state/makaron/app-build`), restarts it in full mode. `--stable`/`--edge` persist `MAKARON_CHANNEL`.
-- `makaron-version`, `makaron-reinstall`, `makaron-select-packages`, `makaron-macos-config-reload`, `makaron-migrate`.
+- `makaron-version`, `makaron-reinstall`, `makaron-macos-config-reload`, `makaron-migrate`.
 - `makaron-doctor` - Repo, version, helpers, makaron.conf, Makaron.app installed and running, Accessibility hint from the log, AeroSpace/SketchyBar off, separate Spaces. `--fix` builds and starts the app and stops the legacy UI; `--json`.
 - `makaron-uninstall` - Stops the app, gives ⌘⇥ back, restores defaults from `~/.local/state/makaron/defaults-snapshot/`, removes the app, LaunchAgent, symlinks, PATH, repo. Flags: `-y`, `--keep-packages`, `--dry-run`.
 
@@ -174,17 +174,16 @@ curl -sL install.sh | bash
        |
    install/main.sh    # Sources all.sh, sets up PATH in .zshrc/.bashrc, chmod +x bin/
        |
-   install/all.sh     # mandatory.sh -> packages.sh -> macos_settings.sh -> migrations.sh
+   install/all.sh     # mandatory.sh -> macos_settings.sh -> migrations.sh
        |
-       |-- install/mandatory.sh      # helpers, makaron-conf, brew, gum, jq, fonts,
+       |-- install/mandatory.sh      # helpers, makaron-conf, brew, gum, jq,
        |                             # desktop/makaron-app.sh (helpers, certificate, build, ~/Applications, LaunchAgent),
        |                             # terminal/ghostty.sh
-       |-- install/packages.sh       # Optional packages (gum UI on a fresh install, packages.conf after)
 ```
 
 **Key detail**: `install.sh` runs `bash "$MAKARON_PATH/install/main.sh"` from file, not piped stdin - this allows interactive `read` prompts and gum UI in install scripts. A fresh install marks every migration done (`install/migrations.sh`), so whatever a migration sets up must also happen in the install scripts.
 
-**Optional** packages: Terminal Tools (btop, ffmpeg, fzf, htop, ncdu, tree) and Development (Composer, DDEV, gh, lazydocker, lazygit, Node.js, Yarn, pnpm, fnm, Upsun CLI, Docker, pipx). Selections live in `~/.config/makaron/packages.conf`.
+Makaron installs only what it needs: Homebrew, gum, jq, Ghostty, and Makaron.app. It installs no optional packages, fonts, or `brew autoupdate`. Older installs keep what they have; `makaron-uninstall` still removes the packages listed in a legacy `~/.config/makaron/packages.conf`.
 
 ## Ghostty Configuration
 
@@ -196,7 +195,7 @@ Makaron installs Ghostty but does not manage `~/.config/ghostty`.
 makaron/
 ├── app/                    # Makaron.app: src/, tests/, Info.plist, Resources/, build/test/signing/permission scripts
 ├── bin/                    # User commands (added to PATH)
-├── install/                # Installation scripts (desktop/makaron-app.sh, fonts, terminal, development)
+├── install/                # Installation scripts (desktop/makaron-app.sh, terminal/ghostty.sh)
 ├── migrations/             # Timestamped migration scripts
 ├── src/                    # Swift helpers compiled to bin/
 ├── templates/              # makaron.conf.default
@@ -204,7 +203,7 @@ makaron/
 └── install.sh              # Bootstrap (clone + call main.sh)
 ```
 
-User system: `~/.local/share/makaron/` (repo), `~/Applications/Makaron.app`, `~/Library/LaunchAgents/io.github.grzegorzbartman.makaron.plist`, `~/Library/Logs/Makaron.log`, `~/.config/makaron/` (`makaron.conf`, `packages.conf`, `tiling`), `~/.local/state/makaron/` (`ui-mode`, `app-build`, `migrations/`, `defaults-snapshot/`).
+User system: `~/.local/share/makaron/` (repo), `~/Applications/Makaron.app`, `~/Library/LaunchAgents/io.github.grzegorzbartman.makaron.plist`, `~/Library/Logs/Makaron.log`, `~/.config/makaron/` (`makaron.conf`, `tiling`), `~/.local/state/makaron/` (`ui-mode`, `app-build`, `migrations/`, `defaults-snapshot/`).
 
 - **Dev repo**: your clone, where you edit code. **Installed repo**: `~/.local/share/makaron/`. Never test by editing the installed repo and then running `makaron-update`.
 

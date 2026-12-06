@@ -39,35 +39,6 @@ check_command_line_tools
 
 LOCAL_BREW_PATH="$HOME/.local/homebrew"
 
-setup_brew_autoupdate() {
-    if ! command -v brew &>/dev/null; then
-        echo "Brew not found, skipping autoupdate setup"
-        return 0
-    fi
-
-    # Add tap if not present
-    if ! brew tap | grep -q "domt4/autoupdate"; then
-        brew tap domt4/autoupdate || { echo "Warning: Failed to tap domt4/autoupdate (skipping autoupdate)"; return 0; }
-    fi
-
-    # External commands from non-official taps stay unloadable on Homebrew >= 6.0
-    # until trusted, and cannot self-trust the way a qualified install does.
-    brew trust --command domt4/autoupdate/autoupdate &>/dev/null || true
-
-    # Check if already running
-    if brew autoupdate status 2>/dev/null | grep -q "installed and running"; then
-        echo "Brew autoupdate already configured"
-        return 0
-    fi
-
-    # Start autoupdate with upgrade and cleanup (24h interval)
-    if brew autoupdate start --upgrade --cleanup; then
-        echo "Brew autoupdate configured (24h interval with upgrade & cleanup)"
-    else
-        echo "Warning: Failed to configure brew autoupdate (continuing...)"
-    fi
-}
-
 install_local_brew() {
     mkdir -p "$LOCAL_BREW_PATH"
     git clone https://github.com/Homebrew/brew "$LOCAL_BREW_PATH"
@@ -110,6 +81,3 @@ else
         eval "$(/usr/local/bin/brew shellenv)"
     fi
 fi
-
-# Setup autoupdate for all installations
-setup_brew_autoupdate
