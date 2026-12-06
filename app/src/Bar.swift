@@ -26,10 +26,11 @@ final class Bar {
         self.screen = screen
         self.controller = controller
         let height = Bar.height(on: screen)
-        let strip = screen.safeAreaInsets.top
         let frame = NSRect(x: screen.frame.minX, y: screen.frame.maxY - height, width: screen.frame.width, height: height)
         panel = BarPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.dockWindow)) + 1)
+        // Above the menu bar that macOS slides out over the top edge (MenuBarAgent, status window level), so the
+        // bar stays clickable; below menus and the hover labels.
+        panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.statusWindow)) + 1)
         panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
         panel.isOpaque = false
         panel.backgroundColor = .clear
@@ -39,7 +40,7 @@ final class Bar {
 
         let trash = FileManager.default.urls(for: .trashDirectory, in: .userDomainMask)[0]
         let missionControl = IconView(image: Bar.symbol(Config.missionControlSymbol), label: { "Mission Control" },
-                                      size: NSSize(width: Config.cornerWidth, height: height - strip)) { _ in
+                                      size: NSSize(width: Config.cornerWidth, height: height)) { _ in
             openApp(Config.missionControlApp)
         }
         windowsButton = IconView(image: Bar.symbol(Config.windowsSymbol), label: { "Windows" }) { [unowned controller] view in
@@ -49,7 +50,7 @@ final class Bar {
                         rightClick: { [unowned controller] view in controller.showMakaronMenu(from: view) }) { _ in Menu.showShortcuts() }
         cornerLine.boxType = .separator
         cornerLine.widthAnchor.constraint(equalToConstant: 1).isActive = true
-        cornerLine.heightAnchor.constraint(equalToConstant: height - strip).isActive = true
+        cornerLine.heightAnchor.constraint(equalToConstant: height).isActive = true
         trailing = [
             IconView(image: Bar.symbol(Config.trashSymbol), label: { "Trash" }) { _ in NSWorkspace.shared.open(trash) },
             windowsButton,
@@ -77,7 +78,7 @@ final class Bar {
         NSLayoutConstraint.activate([
             row.leadingAnchor.constraint(equalTo: content.leadingAnchor),
             row.trailingAnchor.constraint(equalTo: content.trailingAnchor),
-            row.topAnchor.constraint(equalTo: content.topAnchor, constant: strip),
+            row.topAnchor.constraint(equalTo: content.topAnchor),
             row.bottomAnchor.constraint(equalTo: content.bottomAnchor),
             line.leadingAnchor.constraint(equalTo: content.leadingAnchor),
             line.trailingAnchor.constraint(equalTo: content.trailingAnchor),
@@ -135,7 +136,7 @@ final class Bar {
     }
 
     static func height(notchStrip: CGFloat) -> CGFloat {
-        notchStrip > 0 ? notchStrip + Config.notchBand : Config.barHeight
+        notchStrip > 0 ? notchStrip : Config.barHeight
     }
 
     // The outline M, drawn in the label color for light and dark mode.

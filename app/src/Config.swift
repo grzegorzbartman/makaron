@@ -7,10 +7,7 @@ private func unit(_ x: CGFloat, _ y: CGFloat, _ width: CGFloat, _ height: CGFloa
 }
 
 enum Config {
-    static let barHeight: CGFloat = 40
-    /// The autohidden menu bar slides out over the whole notch strip on hover and draws above every other window,
-    /// so on a notched screen the items sit in a band this tall below the strip, where nothing covers them.
-    static let notchBand: CGFloat = 32
+    static let barHeight: CGFloat = 32
     static let cellSize: CGFloat = 26
     static let iconSize: CGFloat = 20
     static let dotSize: CGFloat = 4

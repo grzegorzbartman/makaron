@@ -83,9 +83,9 @@ expect(WindowFrame.workArea(visible: external, screen: external, bar: plainBar, 
 let notched = CGRect(x: 0, y: 0, width: 1710, height: 1112)
 let belowNotch = CGRect(x: 0, y: 0, width: 1710, height: 1112 - 39)
 let notchBar = Bar.height(notchStrip: 39)
-expect(notchBar == 39 + Config.notchBand, "a notched screen's bar has its items in a band below the strip")
+expect(notchBar == 39, "a notched screen's bar is exactly the notch strip")
 expect(WindowFrame.workArea(visible: belowNotch, screen: notched, bar: notchBar, mainHeight: 1112).minY == notchBar,
-       "on a notched screen the work area starts below the band")
+       "on a notched screen the work area starts right below the notch strip")
 let tallMenuBar = CGRect(x: 0, y: 0, width: 1710, height: 1112 - 50)
 expect(WindowFrame.workArea(visible: tallMenuBar, screen: notched, bar: plainBar, mainHeight: 1112).minY == 50,
        "a menu bar taller than the bar keeps the area below the menu bar")
