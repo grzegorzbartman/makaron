@@ -84,8 +84,31 @@ for sig in [SIGTERM, SIGINT, SIGHUP] {
     }
 }
 
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    // AppKit sends itself "open application" at every launch. A handler installed before launch finishes replaces
+    // AppKit's own. launchd names the LaunchAgent's process after its label in XPC_SERVICE_NAME, so the start at
+    // login keeps the panel closed, and a start from Spotlight, Finder, or the Dock opens it.
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        NSAppleEventManager.shared().setEventHandler(self, andSelector: #selector(openedByUser(_:withReply:)),
+                                                     forEventClass: AEEventClass(kCoreEventClass), andEventID: AEEventID(kAEOpenApplication))
+    }
+
+    @objc func openedByUser(_ event: NSAppleEventDescriptor, withReply reply: NSAppleEventDescriptor) {
+        guard ProcessInfo.processInfo.environment["XPC_SERVICE_NAME"] != Config.bundleID else { return }
+        controller.showPanel()
+    }
+
+    // Opening Makaron again while it runs, from Spotlight or Finder.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        controller.showPanel()
+        return false
+    }
+}
+
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
+let delegate = AppDelegate()
+app.delegate = delegate
 if !AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary) {
     log("no Accessibility permission yet: tiling, desktop switching, and ⌘⇥ wait for it")
 }

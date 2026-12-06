@@ -54,7 +54,7 @@ macOS asks two questions the first time:
 The installer builds Makaron.app from the source in `app/` on your Mac, signs it with a local certificate, and adds a LaunchAgent. `makaron-ui-full` starts the app, and the LaunchAgent starts it at every login. It uses the desktops that macOS already has in Mission Control. It needs only the Accessibility permission.
 
 - **Menu bar item.** Shows the current desktop's name, or its number, and whether the desktop tiles. It can also show CPU, memory, and storage.
-- **Makaron panel.** Opens with `⌥Space` or a click on the menu bar item. See [The Makaron panel](#the-makaron-panel).
+- **Makaron panel.** Opens with `⌥Space`, a click on the menu bar item, or Makaron in Spotlight. See [The Makaron panel](#the-makaron-panel).
 - **Desktop names.** Press `⌘R` in the panel to name a desktop, for example "Development" or "Komunikacja". The name stays with the desktop when you reorder desktops in Mission Control.
 - **Tiling per desktop.** Press `⌥⇧T` to tile the current desktop as dwindle or accordion, like Hyprland and AeroSpace do.
 - **Move & Zoom.** Halves, thirds, and quarters for the focused window, like Moom, on desktops without tiling.
@@ -86,7 +86,7 @@ Your Makaron settings live in `~/.config/makaron/makaron.conf`. Migrations updat
 
 ## The Makaron panel
 
-Press `⌥Space`, or click the menu bar item. The panel opens in the middle of the screen. Your app keeps its focused window, so Move & Zoom actions from the panel act on that window. With an empty search, `↩` goes back to the window you used before, like a quick `⌘⇥`.
+Press `⌥Space`, click the menu bar item, or open Makaron from Spotlight. If Makaron is not running, Spotlight starts it. The panel opens in the middle of the screen. Your app keeps its focused window, so Move & Zoom actions from the panel act on that window. With an empty search, `↩` goes back to the window you used before, like a quick `⌘⇥`.
 
 | Keys | What happens |
 |---|---|

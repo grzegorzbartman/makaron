@@ -128,6 +128,7 @@ Verified on macOS 27.2.x. Do not "fix" them away.
 - **macOS creates the Switch to Desktop N shortcut of a new desktop turned off, or not at all.** `Windows.turnOnDesktopShortcuts` adds the missing ones as Ctrl+N and applies them with `CGSSetSymbolicHotKeyValue`/`Enabled`.
 - **The autohidden menu bar is drawn by MenuBarAgent at window level 25** and covers any window below that level. A custom top bar under it was unclickable; that is why Makaron uses a menu bar item and a panel, not its own bar.
 - **A non-activating panel takes the keyboard without activating Makaron** (`KeyPanel.canBecomeKey`), so the user's focused window stays focused and Move & Zoom from the panel acts on it. The panel reads keys with a local event monitor, not a text field.
+- **Opening Makaron from Spotlight or Finder opens the panel.** A running app gets the reopen event (`applicationShouldHandleReopen`). A new launch gets "open application", which AppKit also sends itself at every launch, so `AppDelegate` skips it when `XPC_SERVICE_NAME` equals the LaunchAgent label (the start at login).
 - **Activating Ghostty jumps to a desktop with a Ghostty window.** `Apps.newTerminal` posts ⌘N to Ghostty's pid in the background and activates it once the new window is on this desktop. Apple Events would need Automation.
 - **The Dock posts a screen parameters change when it shows or hides,** so `Controller.relayout` re-tiles with the new `visibleFrame`.
 - **Tiling assumes "Displays have separate Spaces"**; `macos_settings.sh` sets `spans-displays` false and the doctor warns otherwise.

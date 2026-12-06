@@ -111,6 +111,10 @@ final class Controller {
         }
     }
 
+    func showPanel() {
+        if !panel.isOpen { panel.open(.windows) }
+    }
+
     func renameDesktop(_ uuid: String, to name: String?) {
         DesktopNames.set(name, for: uuid)
         names = DesktopNames.load()
