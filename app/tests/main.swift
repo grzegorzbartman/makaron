@@ -157,4 +157,12 @@ expect(Fuzzy.score("sfr", in: "Safari") != nil && Fuzzy.score("xyz", in: "Safari
 expect(Fuzzy.score("desk 3", in: "Mail desktop 3") != nil && Fuzzy.score("desk 4", in: "Mail desktop 3") == nil, "search: every word must match")
 expect(Fuzzy.score("term", in: "New Terminal Window")! > Fuzzy.score("term", in: "Determine")!, "search: a word start ranks first")
 expect(StatusItem.layoutSymbol(.dwindle) != StatusItem.layoutSymbol(nil), "the menu bar item shows whether the desktop tiles")
+let names = DesktopNames.parse("UUID-A\tDevelopment\nUUID-B\tKomunikacja\nbroken line\nUUID-C\t\n")
+expect(names == ["UUID-A": "Development", "UUID-B": "Komunikacja"], "desktop names: parsed by UUID, broken and empty lines skipped")
+expect(DesktopNames.parse(DesktopNames.format(names)) == names, "desktop names: format and parse round-trip")
+expect(DesktopNames.clean("  Dev\tWork\nTwo ") == "Dev Work Two", "desktop names: tabs and new lines cannot break the file")
+expect(parses("name-desktop 2 Komunikacja i mail") { if case .nameDesktop(2, "Komunikacja i mail") = $0 { true } else { false } },
+       "cli: name-desktop with a name of several words")
+expect(parses("name-desktop 2") { if case .nameDesktop(2, nil) = $0 { true } else { false } }, "cli: name-desktop without a name removes it")
+expect(StatusItem.shorten(String(repeating: "x", count: 40)).count == Config.statusNameLimit, "a long desktop name is shortened in the menu bar")
 exit(failures == 0 ? 0 : 1)

@@ -45,7 +45,8 @@ After installation, reload your shell or open a new terminal, then run `makaron-
 Built from source on your Mac (`app/`), signed with a local certificate so the permission survives updates, and
 started by a LaunchAgent. It uses the desktops macOS already has (Mission Control), and needs only Accessibility.
 
-- **Menu bar item** - The current desktop number and whether it tiles. Optionally CPU, memory, and storage.
+- **Menu bar item** - The current desktop's name (or number) and whether it tiles. Optionally CPU, memory, and storage.
+- **Desktop names** - Name a desktop "Development" or "Komunikacja" with `⌘R` in the panel. The name follows the desktop when you reorder desktops in Mission Control.
 - **Makaron panel** (`⌥Space` or a click on the item) - Windows grouped by desktop, actions, settings, shortcuts,
   CPU history, memory, storage, and uptime. Everything works from the keyboard. See [The panel](#the-panel).
 - **Tiling per desktop** (`⌥⇧T`) - Dwindle or accordion, like Hyprland and AeroSpace.
@@ -82,6 +83,7 @@ you used before, like a quick `⌘⇥`.
 | `⌘⇧1`-`⌘⇧0` | Move the selected window to a desktop |
 | `⌘W` `⌘M` `⌘Q` | Close, minimize or restore the window, quit its app |
 | `⌘T` | Tile this desktop on or off |
+| `⌘R` | Name the desktop of the selected window (or this one); empty shows its number again |
 | `⌘N` | New desktop |
 | `⇥` | Windows, Settings, Keys |
 | `⌘,` / `?` | Settings / shortcuts |
@@ -118,7 +120,7 @@ source changed, and restarts it. The menu bar item shows an arrow when an update
 
 ## Commands
 
-- **`makaron`** - Command line for the running app: `makaron desktop 3`, `makaron tile on`, `makaron frame left-half`, `makaron list`, `makaron keys`, `makaron help`
+- **`makaron`** - Command line for the running app: `makaron desktop 3`, `makaron tile on`, `makaron frame left-half`, `makaron name-desktop 2 Development`, `makaron list`, `makaron keys`, `makaron help`
 - **`makaron-ui-full`** / **`makaron-ui-stop`** - Start or stop Makaron.app (stop gives the system ⌘⇥ back)
 - **`makaron-update`** - Update (`--stable` / `--edge` persist the channel)
 - **`makaron-version`** - Installed version and update channel

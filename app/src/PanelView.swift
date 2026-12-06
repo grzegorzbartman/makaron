@@ -32,7 +32,7 @@ struct PanelView: View {
             }
             .foregroundStyle(.primary)
             Divider().frame(height: 20)
-            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+            Image(systemName: model.renaming == nil ? "magnifyingglass" : "pencil").foregroundStyle(.secondary)
             HStack(spacing: 1) {
                 if model.query.isEmpty {
                     Rectangle().fill(Color.accentColor).frame(width: 2, height: 18)
@@ -62,7 +62,8 @@ struct PanelView: View {
     }
 
     private var placeholder: String {
-        switch model.screen {
+        if let desktop = model.renaming { return "Name for Desktop \(desktop.number), empty for its number" }
+        return switch model.screen {
         case .windows: "Search windows, desktops, and actions"
         case .settings: "Search settings"
         case .keys: "Search shortcuts"
@@ -110,6 +111,7 @@ struct PanelView: View {
     }
 
     private var hints: [([String], String)] {
+        if model.renaming != nil { return [(["↩"], "Save"), (["esc"], "Cancel")] }
         switch model.selectedRow?.kind {
         case .window(let window):
             let focus = window.kind == .minimized ? "Restore" : "Focus"
@@ -185,7 +187,7 @@ private struct Sidebar: View {
                                 Text("\(desktop.number)").font(.system(size: 13, weight: .semibold)).monospacedDigit()
                                 Image(systemName: StatusItem.layoutSymbol(desktop.layout)).font(.system(size: 10))
                             }
-                            Text(desktop.windowCount == 1 ? "1 window" : "\(desktop.windowCount) windows")
+                            Text(desktop.name ?? (desktop.windowCount == 1 ? "1 window" : "\(desktop.windowCount) windows")).lineLimit(1)
                                 .font(.system(size: 10)).foregroundStyle(.secondary)
                         }
                         .frame(maxWidth: .infinity, minHeight: 44)

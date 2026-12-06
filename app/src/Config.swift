@@ -93,6 +93,7 @@ enum Config {
     static let statusHeight: CGFloat = 18
     static let statusSpacing: CGFloat = 3
     static let statusGap: CGFloat = 4
+    static let statusNameLimit = 24
     static var cpuAlertPercent: Int { threshold("CPU_ALERT_THRESHOLD", 80) }
     static var memoryAlertPercent: Int { threshold("MEMORY_ALERT_THRESHOLD", 80) }
     static var storageAlertPercent: Int { threshold("STORAGE_ALERT_THRESHOLD", 90) }
@@ -105,6 +106,7 @@ enum Config {
 
     static let home = FileManager.default.homeDirectoryForCurrentUser
     static let tilingFile = home.appendingPathComponent(".config/makaron/tiling")
+    static let desktopNamesFile = home.appendingPathComponent(".config/makaron/desktop-names")
     static let logFile = home.appendingPathComponent("Library/Logs/Makaron.log")
     static let checkout = home.appendingPathComponent(".local/share/makaron")
     static let missionControlApp = URL(fileURLWithPath: "/System/Applications/Mission Control.app")

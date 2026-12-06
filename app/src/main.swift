@@ -17,6 +17,7 @@ func printList() {
     let displays = Spaces.snapshot()
     let readTime = Int(Date().timeIntervalSince(start) * 1000)
     let tiled = Tiler.tiledDesktops()
+    let names = DesktopNames.load()
     let bounds = Dictionary((CGWindowListCopyWindowInfo(.optionAll, kCGNullWindowID) as? [[String: Any]] ?? [])
         .compactMap { info -> (CGWindowID, CGRect)? in
             guard let id = info[kCGWindowNumber as String] as? CGWindowID, let dict = info[kCGWindowBounds as String] as? NSDictionary,
@@ -26,7 +27,7 @@ func printList() {
     for display in displays {
         print("display \(display.uuid)")
         for space in display.spaces {
-            let label = space.desktop.map { "Desktop \($0)" } ?? "Full Screen"
+            let label = space.desktop.map { "Desktop \($0)\(names[space.uuid].map { " “\($0)”" } ?? "")" } ?? "Full Screen"
             let flags = [space.id == display.current ? "current" : nil, tiled.contains(space.uuid) ? "tiled" : nil].compactMap { $0 }
             print("  \(label)\(flags.isEmpty ? "" : " (\(flags.joined(separator: ", ")))") id=\(space.id)")
             for window in space.windowsByApp {

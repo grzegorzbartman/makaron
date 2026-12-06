@@ -91,3 +91,34 @@ enum Spaces {
         return owners
     }
 }
+
+/// Names the user gives desktops. Keyed by the Space UUID, which stays the same when Mission Control reorders
+/// desktops or the Mac restarts, so a name follows its desktop.
+enum DesktopNames {
+    static func load() -> [String: String] {
+        parse((try? String(contentsOf: Config.desktopNamesFile, encoding: .utf8)) ?? "")
+    }
+
+    static func set(_ name: String?, for uuid: String) {
+        var names = load()
+        names[uuid] = name.map(clean).flatMap { $0.isEmpty ? nil : $0 }
+        try? FileManager.default.createDirectory(at: Config.desktopNamesFile.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? format(names).write(to: Config.desktopNamesFile, atomically: true, encoding: .utf8)
+    }
+
+    static func parse(_ text: String) -> [String: String] {
+        Dictionary(text.split(separator: "\n").compactMap { line in
+            let parts = line.split(separator: "\t", maxSplits: 1).map(String.init)
+            return parts.count == 2 && !parts[1].isEmpty ? (parts[0], parts[1]) : nil
+        }, uniquingKeysWith: { _, last in last })
+    }
+
+    static func format(_ names: [String: String]) -> String {
+        names.sorted { $0.key < $1.key }.map { "\($0.key)\t\($0.value)" }.joined(separator: "\n")
+    }
+
+    static func clean(_ name: String) -> String {
+        name.components(separatedBy: .newlines).joined(separator: " ").replacingOccurrences(of: "\t", with: " ")
+            .trimmingCharacters(in: .whitespaces)
+    }
+}

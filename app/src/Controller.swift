@@ -18,7 +18,7 @@ enum Switch {
 
 enum Command {
     case desktop(Int), adjacentDesktop(Int), lastDesktop, newDesktop, moveToDesktop(Int), moveToAdjacentDesktop(Int)
-    case frame(FrameAction), tiling(Switch), tile(TileCommand), newTerminal, panel(PanelScreen)
+    case frame(FrameAction), tiling(Switch), tile(TileCommand), newTerminal, panel(PanelScreen), nameDesktop(Int, String?)
 }
 
 final class Controller {
@@ -30,6 +30,7 @@ final class Controller {
     private var statusItem: StatusItem!
     private var panel: PanelController!
     private var stats: [Stat] = []
+    private var names = DesktopNames.load()
     private var bindings: [(KeyCombo, Command)] = []
     private var takenKeys: [KeyCombo] = []
     private var lastDesktop: Int?
@@ -105,9 +106,15 @@ final class Controller {
     func desktopInfos() -> [DesktopInfo] {
         let current = Set(displays.map(\.current))
         return spaces.compactMap { space in
-            space.desktop.map { DesktopInfo(number: $0, isCurrent: current.contains(space.id), layout: tiler.layout(space),
-                                            windowCount: space.windows.count) }
+            space.desktop.map { DesktopInfo(number: $0, uuid: space.uuid, name: names[space.uuid], isCurrent: current.contains(space.id),
+                                            layout: tiler.layout(space), windowCount: space.windows.count) }
         }
+    }
+
+    func renameDesktop(_ uuid: String, to name: String?) {
+        DesktopNames.set(name, for: uuid)
+        names = DesktopNames.load()
+        refresh()
     }
 
     func moveWindow(_ window: WindowInfo, toDesktop desktop: Int) {
@@ -186,6 +193,9 @@ final class Controller {
         case .tile(let tileCommand):
             guard let space = currentSpace() else { return }
             tiler.perform(tileCommand, in: space)
+        case .nameDesktop(let number, let name):
+            guard let space = spaces.first(where: { $0.desktop == number }) else { return NSSound.beep() }
+            renameDesktop(space.uuid, to: name)
         case .newTerminal:
             Apps.newTerminal()
         case .panel(let screen):
@@ -302,7 +312,7 @@ final class Controller {
             tiler.update(displays)
         }
         let space = isEnabled ? currentSpace() : nil
-        statusItem.show(StatusModel(desktop: space?.desktop, layout: space.flatMap(tiler.layout), stats: stats,
+        statusItem.show(StatusModel(desktop: space?.desktop, name: space.flatMap { names[$0.uuid] }, layout: space.flatMap(tiler.layout), stats: stats,
                                     hasUpdate: updater.availableUpdate != nil, isEnabled: isEnabled))
     }
 

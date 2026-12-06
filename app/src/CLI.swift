@@ -20,6 +20,7 @@ enum CLI {
       tile dwindle | accordion | float | float-all | zoom | grow | shrink | balance
       tile status                  write the current desktop's layout to ~/Library/Logs/Makaron.log
       terminal                     open a new Ghostty window on this desktop
+      name-desktop <n> [name]      name desktop n in the menu bar and the panel; no name removes it
       panel                        show or hide the Makaron panel
       shortcuts                    show the shortcuts in the Makaron panel
       help                         this text
@@ -46,6 +47,11 @@ enum CLI {
 
 extension Command {
     init?(arguments words: [String]) {
+        if words.first == "name-desktop", words.count >= 2, let number = Int(words[1]) {
+            let name = words.dropFirst(2).joined(separator: " ")
+            self = .nameDesktop(number, name.isEmpty ? nil : name)
+            return
+        }
         let second = words.count > 1 ? words[1] : ""
         let third = words.count > 2 ? words[2] : ""
         let command: Command?
@@ -122,7 +128,7 @@ enum Shortcuts {
         ("Type", "Search windows, desktops, actions, settings"), ("↑ ↓", "Select, also ⌃N ⌃P and ⌃J ⌃K"),
         ("↩", "Focus the window or run the action"), ("⌘ ↩", "Bring the window to this desktop"),
         ("⌘ 1–0", "Switch to a desktop"), ("⌘ ⇧ 1–0", "Move the window to a desktop"), ("⌘ W", "Close the window"),
-        ("⌘ M", "Minimize or restore the window"), ("⌘ Q", "Quit the window's app"), ("⌘ T", "Tile this desktop on / off"),
+        ("⌘ M", "Minimize or restore the window"), ("⌘ Q", "Quit the window's app"), ("⌘ T", "Tile this desktop on / off"), ("⌘ R", "Name the desktop"),
         ("⌘ N", "New desktop"), ("⇥", "Windows, Settings, Keys"), ("⌘ ,", "Settings"), ("?", "This list"),
         ("esc", "Clear, back, close"),
     ].map { Shortcut(section: "In the Panel", keys: $0.0.split(separator: " ").map(String.init), title: $0.1) }

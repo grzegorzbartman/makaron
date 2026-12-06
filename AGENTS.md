@@ -123,7 +123,7 @@ Two single-file helpers, compiled by `install/desktop/makaron-app.sh` (`swiftc -
 Verified on macOS 27.2.x. Do not "fix" them away.
 
 - **Reading Spaces needs no permission.** `CGSCopyManagedDisplaySpaces` lists Spaces per display; `CGSCopyWindowsWithOptionsAndTags` with option `0x2` lists the visible windows of one Space and drops phantom windows. A full read takes about 20 ms.
-- **A Space's UUID is stable** across restarts and across reordering in Mission Control; its id and number are not. Anything stored per desktop (tiling, names) is keyed by UUID.
+- **A Space's UUID is stable** across restarts and across reordering in Mission Control; its id and number are not. Anything stored per desktop is keyed by UUID: tiling (`~/.config/makaron/tiling`) and names (`~/.config/makaron/desktop-names`, `UUID<TAB>name`, `DesktopNames` in `Spaces.swift`).
 - **Fronting a process does not switch to a window on another Space**, and AX gives no element for it. `Controller.focus` presses **Switch to Desktop N** and focuses on `activeSpaceDidChangeNotification`, with a 1 s fallback. The ⌘⇥ switcher finds other-Space elements through `_AXUIElementCreateWithRemoteToken` (AltTab's brute force) and raising one switches Space.
 - **macOS creates the Switch to Desktop N shortcut of a new desktop turned off, or not at all.** `Windows.turnOnDesktopShortcuts` adds the missing ones as Ctrl+N and applies them with `CGSSetSymbolicHotKeyValue`/`Enabled`.
 - **The autohidden menu bar is drawn by MenuBarAgent at window level 25** and covers any window below that level. A custom top bar under it was unclickable; that is why Makaron uses a menu bar item and a panel, not its own bar.
@@ -150,7 +150,7 @@ A live run from `app/build` is safe: stop the installed copy first (`makaron-ui-
 ## User Commands (`bin/`)
 All commands are in `bin/` and added to `$PATH` during install.
 
-- `makaron` - Command line for the running app (`desktop`, `move-to-desktop`, `frame`, `tile`, `terminal`, `panel`, `shortcuts`, `list`, `keys`, `restore`). Commands go to the app as a distributed notification, so they work without Accessibility in the shell.
+- `makaron` - Command line for the running app (`desktop`, `move-to-desktop`, `frame`, `tile`, `terminal`, `name-desktop`, `panel`, `shortcuts`, `list`, `keys`, `restore`). Commands go to the app as a distributed notification, so they work without Accessibility in the shell.
 - `makaron-ui-full` / `makaron-ui-stop` - Start Makaron.app (LaunchAgent `io.github.grzegorzbartman.makaron`, enabled) or stop it (disabled, so it stays off at login). Mode persisted in `~/.local/state/makaron/ui-mode`.
 - `makaron-ui-helpers` - Shared library: UI mode state, start/stop of the app, `stop_legacy_ui`, menu bar and Dock helpers.
 - `makaron-update` - Resets the installed repo to the latest release tag (`stable`, default) or `origin/main` (`edge`), runs migrations, rebuilds Makaron.app when `app/` changed (tree hash in `~/.local/state/makaron/app-build`), restarts it in full mode. `--stable`/`--edge` persist `MAKARON_CHANNEL`.

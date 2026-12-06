@@ -22,6 +22,7 @@ enum StatusSegment: String, CaseIterable {
 
 struct StatusModel: Equatable {
     let desktop: Int?
+    let name: String?
     let layout: TileLayout?
     let stats: [Stat]
     let hasUpdate: Bool
@@ -50,13 +51,17 @@ final class StatusItem: NSObject {
         let symbol = !model.isEnabled ? "pause.rectangle"
             : model.desktop == nil ? "arrow.up.left.and.arrow.down.right.rectangle" : StatusItem.layoutSymbol(model.layout)
         var parts: [Part] = [.symbol(symbol)]
-        if let desktop = model.desktop { parts.append(.text("\(desktop)")) }
+        if let desktop = model.desktop { parts.append(.text(model.name.map(StatusItem.shorten) ?? "\(desktop)")) }
         for segment in StatusSegment.allCases where segment.isOn && model.stats.indices.contains(segment.index) {
             parts += [.gap, .symbol(segment.symbol), .text(model.stats[segment.index].text)]
         }
         if model.hasUpdate { parts += [.gap, .symbol("arrow.down.circle.fill")] }
         item.button?.image = StatusItem.render(parts)
-        item.button?.setAccessibilityLabel(model.desktop.map { "Makaron, desktop \($0)" } ?? "Makaron")
+        item.button?.setAccessibilityLabel(model.desktop.map { "Makaron, desktop \($0)\(model.name.map { ", \($0)" } ?? "")" } ?? "Makaron")
+    }
+
+    static func shorten(_ name: String) -> String {
+        name.count > Config.statusNameLimit ? name.prefix(Config.statusNameLimit - 1) + "…" : name
     }
 
     static func layoutSymbol(_ layout: TileLayout?) -> String {

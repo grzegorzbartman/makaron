@@ -10,11 +10,14 @@ enum PanelScreen: Int, CaseIterable {
 
 struct DesktopInfo: Identifiable, Equatable {
     let number: Int
+    let uuid: String
+    let name: String?
     let isCurrent: Bool
     let layout: TileLayout?
     let windowCount: Int
 
     var id: Int { number }
+    var title: String { name ?? "Desktop \(number)" }
 }
 
 struct PanelRow: Identifiable {
@@ -40,6 +43,8 @@ struct PanelRow: Identifiable {
 @Observable final class PanelModel {
     var screen = PanelScreen.windows
     var query = ""
+    /// While set, the search field holds the new name of this desktop.
+    var renaming: DesktopInfo?
     var rows: [PanelRow] = []
     var selectedID: String?
     var desktops: [DesktopInfo] = []
@@ -136,6 +141,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     func open(_ screen: PanelScreen) {
         model.screen = screen
         model.query = ""
+        model.renaming = nil
         model.toast = nil
         model.cpuHistory = []
         reload(windowsToo: true)
@@ -173,6 +179,11 @@ final class PanelController: NSObject, NSWindowDelegate {
 
     private func rebuild() {
         let previous = model.selectedID
+        if let desktop = model.renaming {
+            model.rows = [renameRow(desktop)]
+            model.selectedID = model.rows[0].id
+            return
+        }
         let all: [PanelRow] = switch model.screen {
         case .windows: (model.query.isEmpty ? groupedWindowRows() : windows.map { windowRow($0, badged: true) }) + actionRows()
         case .settings: settingRows()
@@ -202,7 +213,8 @@ final class PanelController: NSObject, NSWindowDelegate {
             let members = windows.filter { $0.kind == .normal && $0.desktop == desktop.number }
             var subtitle = [desktop.isCurrent ? "current" : nil, layoutName(desktop.layout)].compactMap { $0 }.joined(separator: " · ")
             if members.isEmpty { subtitle += subtitle.isEmpty ? "empty" : " · empty" }
-            rows.append(PanelRow(id: "desktop-\(desktop.number)", kind: .header, title: "Desktop \(desktop.number)", subtitle: subtitle))
+            if desktop.name != nil { subtitle = "desktop \(desktop.number)" + (subtitle.isEmpty ? "" : " · " + subtitle) }
+            rows.append(PanelRow(id: "desktop-\(desktop.number)", kind: .header, title: desktop.title, subtitle: subtitle))
             rows += members.map { windowRow($0) }
         }
         let others = windows.filter { $0.kind == .normal && !model.desktops.map(\.number).contains($0.desktop ?? 0) }
@@ -219,10 +231,44 @@ final class PanelController: NSObject, NSWindowDelegate {
     }
 
     private func windowRow(_ window: WindowInfo, badged: Bool = false) -> PanelRow {
-        let badge = window.kind == .minimized ? "Minimized" : badged ? window.desktop.map { "Desktop \($0)" } : nil
+        let desktop = model.desktops.first { $0.number == window.desktop }
+        let badge = window.kind == .minimized ? "Minimized" : badged ? desktop?.title : nil
         return PanelRow(id: "window-\(window.id)-\(window.pid)", kind: .window(window), title: window.title,
                         subtitle: window.title == window.appName ? "" : window.appName, icon: window.icon, badge: badge,
-                        dimmed: window.kind == .minimized, keywords: "\(window.appName) desktop \(window.desktop ?? 0)")
+                        dimmed: window.kind == .minimized,
+                        keywords: "\(window.appName) desktop \(window.desktop ?? 0) \(desktop?.name ?? "")")
+    }
+
+    private func renameRow(_ desktop: DesktopInfo) -> PanelRow {
+        let name = DesktopNames.clean(model.query)
+        let title = name.isEmpty ? (desktop.name == nil ? "Keep Desktop \(desktop.number) without a name" : "Remove the name, show \(desktop.number)")
+            : "Name Desktop \(desktop.number) “\(name)”"
+        return PanelRow(id: "rename", kind: .action(closes: false) { [unowned self] in
+            host.renameDesktop(desktop.uuid, to: name)
+            model.renaming = nil
+            model.query = ""
+            showToast(name.isEmpty ? "Desktop \(desktop.number) shows its number" : "Desktop \(desktop.number) is “\(name)”")
+        }, title: title, subtitle: "Follows the desktop when Mission Control reorders desktops", symbol: "pencil", keys: ["↩"])
+    }
+
+    func startRenaming(_ desktop: DesktopInfo) {
+        model.renaming = desktop
+        model.query = desktop.name ?? ""
+        rebuild()
+    }
+
+    private func cancelRenaming() {
+        model.renaming = nil
+        model.query = ""
+        rebuild()
+    }
+
+    /// The desktop of the selected window, or else the current desktop.
+    private var targetDesktop: DesktopInfo? {
+        if case .window(let window)? = model.selectedRow?.kind, let desktop = model.desktops.first(where: { $0.number == window.desktop }) {
+            return desktop
+        }
+        return model.desktops.first(where: \.isCurrent)
     }
 
     private func layoutName(_ layout: TileLayout?) -> String? {
@@ -264,9 +310,16 @@ final class PanelController: NSObject, NSWindowDelegate {
                 }
             }
         }
+        if let current = model.desktops.first(where: \.isCurrent) {
+            add("rename", "Rename \(current.title)…", "pencil", ["⌘", "R"], keywords: "name desktop workspace", closes: false) {
+                [unowned self] in startRenaming(current)
+            }
+        }
         for desktop in model.desktops where !desktop.isCurrent {
-            add("go-\(desktop.number)", "Switch to Desktop \(desktop.number)", "\(desktop.number).square",
-                ["⌘", desktop.number == 10 ? "0" : "\(desktop.number)"], keywords: "go workspace") { host.run(.desktop(desktop.number)) }
+            add("go-\(desktop.number)", "Switch to \(desktop.title)", "\(desktop.number).square",
+                ["⌘", desktop.number == 10 ? "0" : "\(desktop.number)"], keywords: "go workspace desktop \(desktop.number)") {
+                host.run(.desktop(desktop.number))
+            }
         }
         add("new-desktop", "New Desktop", "plus.rectangle.on.rectangle", ["⌘", "N"], keywords: "add workspace space") { host.run(.newDesktop) }
         add("terminal", "New Terminal Window", "terminal", Shortcuts.chips(Config.newTerminalKey), keywords: "ghostty shell") {
@@ -321,6 +374,12 @@ final class PanelController: NSObject, NSWindowDelegate {
                 [unowned self] in toggleTiling()
             }
         }
+        header("Desktop Names")
+        for desktop in model.desktops {
+            rows.append(PanelRow(id: "setting-name-\(desktop.number)", kind: .action(closes: false) { [unowned self] in startRenaming(desktop) },
+                                 title: "Desktop \(desktop.number)", subtitle: desktop.name ?? "No name, the menu bar shows \(desktop.number)",
+                                 symbol: "\(desktop.number).square", keys: desktop.isCurrent ? ["⌘", "R"] : [], keywords: "rename"))
+        }
         header("Makaron \(model.version)")
         toggle("enabled", "Makaron Enabled", "Tiling, desktop keys, and ⌘⇥; off gives the system ⌘⇥ back", host.isEnabled) {
             host.setEnabled(!host.isEnabled)
@@ -350,6 +409,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     func show(_ screen: PanelScreen) {
         model.screen = screen
         model.query = ""
+        model.renaming = nil
         model.selectedID = nil
         rebuild()
     }
@@ -470,7 +530,13 @@ final class PanelController: NSObject, NSWindowDelegate {
             }
             return true
         }
+        if model.renaming != nil, command || [Keys.tab, Keys.down, Keys.up].contains(key) {
+            if key == Keys.returnKey { model.selectedRow.map { perform($0, secondary: false) } }
+            return true
+        }
         switch (key, command, control) {
+        case (Keys.escape, _, _) where model.renaming != nil:
+            cancelRenaming()
         case (Keys.escape, _, _):
             if !model.query.isEmpty { model.query = ""; rebuild() } else if model.screen != .windows { show(.windows) } else { close() }
         case (Keys.down, _, _), (Keys.n, false, true), (Keys.j, false, true): moveSelection(1)
@@ -492,16 +558,17 @@ final class PanelController: NSObject, NSWindowDelegate {
         case (Keys.m, true, _): windowAction(minimizeWindow)
         case (Keys.q, true, _): windowAction(quitApp)
         case (Keys.t, true, _): toggleTiling()
+        case (Keys.r, true, _): targetDesktop.map(startRenaming)
         case (Keys.n, true, _): close(); host.run(.newDesktop)
         case (Keys.comma, true, _): show(.settings)
         case (Keys.slash, true, _): show(.keys)
-        case (Keys.space, false, false) where model.query.isEmpty && model.screen != .windows:
+        case (Keys.space, false, false) where model.query.isEmpty && model.screen != .windows && model.renaming == nil:
             model.selectedRow.map { perform($0, secondary: false) }
         default:
             guard !command, !control, let characters = event.characters, !characters.isEmpty,
                   characters.unicodeScalars.allSatisfy({ !CharacterSet.controlCharacters.contains($0) && $0.value < 0xF700 })
             else { return false }
-            if characters == "?" && model.query.isEmpty && model.screen == .windows { show(.keys); return true }
+            if characters == "?" && model.query.isEmpty && model.screen == .windows && model.renaming == nil { show(.keys); return true }
             model.query += characters
             rebuild()
         }
@@ -524,5 +591,5 @@ final class KeyPanel: NSPanel {
 private enum Keys {
     static let returnKey = 36, enter = 76, tab = 48, space = 49, delete = 51, escape = 53
     static let down = 125, up = 126, pageUp = 116, pageDown = 121, home = 115, end = 119
-    static let w = 13, t = 17, q = 12, m = 46, n = 45, j = 38, k = 40, p = 35, comma = 43, slash = 44
+    static let w = 13, t = 17, q = 12, m = 46, n = 45, j = 38, k = 40, p = 35, r = 15, comma = 43, slash = 44
 }
