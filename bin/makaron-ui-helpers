@@ -33,7 +33,7 @@ reload_current_ui() {
     esac
 }
 
-# --- Makaron.app (bar, tiling, ⌘⇥) ---
+# --- Makaron.app ---
 makaron_app_running() {
     pgrep -x Makaron >/dev/null 2>&1
 }

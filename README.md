@@ -5,135 +5,154 @@
   </picture>
 </p>
 
-<h1 align="center">Focused macOS Work Environment</h1>
+<h1 align="center">Focused macOS work environment</h1>
 
 <p align="center">
-A keyboard-driven macOS setup for focused work: native macOS desktops with tiling where you want it,<br>
-a fast keyboard panel for every window and action, the Ghostty terminal, and developer tools in one step.
+A keyboard-driven macOS setup: native macOS desktops with tiling where you want it,<br>
+one keyboard panel for every window and action, the Ghostty terminal, and developer tools.
 </p>
 
-> **Why "Makaron"?** The name comes from the Polish word for "pasta", which sounds similar to "Mac" at the beginning - a playful nod to macOS while keeping a Polish identity.
+> **Why "Makaron"?** The name is the Polish word for "pasta", and it starts like "Mac".
 
 > [!TIP]
-> Press `⌥Space` anywhere. The Makaron panel lists every window on every desktop, every action, and your system numbers. Type to find anything, `↩` to go there, `?` for all shortcuts.
+> Press `⌥Space` anywhere. The Makaron panel lists every window on every desktop, the actions, and your system numbers. Type to find a window, press `↩` to go there, and press `?` for all shortcuts.
 
-## Perfect For
+## Who it is for
 
-- **Keyboard-driven workers** - Switch desktops, find windows, tile and resize without touching the mouse
-- **Deep-work setups** - Native macOS desktops, no extra bar, one small menu bar item
-- **Terminal users** - Ghostty plus fast CLI tools (fzf, btop, lazygit)
-- **Developers** - Optional group with containers and language tooling
+- Keyboard-driven workers who switch desktops, find windows, and tile them without the mouse.
+- People who want macOS desktops without an extra bar. Makaron adds one small menu bar item.
+- Terminal users. Ghostty comes with fzf, btop, and lazygit.
+- Developers. An optional group installs containers and language tooling.
 
 ## Requirements
 
-- macOS 27 or later on Apple Silicon (for Makaron.app)
-- Command Line Tools for Xcode: `xcode-select --install`
-- Internet connection and admin access for Homebrew packages and system settings
+- macOS 27 or later on Apple Silicon. Makaron.app does not build on older systems or Intel Macs.
+- Command Line Tools for Xcode: `xcode-select --install`.
+- An internet connection and admin access for Homebrew and system settings.
 
-## Quick Installation
+## Install
 
 ```bash
 curl -sL https://raw.githubusercontent.com/grzegorzbartman/makaron/main/install.sh | bash
 ```
 
-After installation, reload your shell or open a new terminal, then run `makaron-ui-full`. macOS asks once for
-**Privacy & Security → Device Control and Data Access** (Accessibility) for Makaron.
+Then open a new terminal and start Makaron:
 
-## What Gets Installed
+```bash
+makaron-ui-full
+```
+
+macOS asks two questions the first time:
+
+1. Whether `codesign` may use the "makaron local signing" key. Choose **Always Allow**, so updates keep the permission.
+2. For **Privacy & Security → Device Control and Data Access** (Accessibility). Turn on **Makaron**.
+
+## What gets installed
 
 ### Makaron.app
-Built from source on your Mac (`app/`), signed with a local certificate so the permission survives updates, and
-started by a LaunchAgent. It uses the desktops macOS already has (Mission Control), and needs only Accessibility.
 
-- **Menu bar item** - The current desktop's name (or number) and whether it tiles. Optionally CPU, memory, and storage.
-- **Desktop names** - Name a desktop "Development" or "Komunikacja" with `⌘R` in the panel. The name follows the desktop when you reorder desktops in Mission Control.
-- **Makaron panel** (`⌥Space` or a click on the item) - Windows grouped by desktop, actions, settings, shortcuts,
-  CPU history, memory, storage, and uptime. Everything works from the keyboard. See [The panel](#the-panel).
-- **Tiling per desktop** (`⌥⇧T`) - Dwindle or accordion, like Hyprland and AeroSpace.
-- **Move & Zoom** - Moom-style halves, thirds, and quarters on desktops without tiling.
-- **⌘⇥ window switcher** - One row per window, from every desktop.
-- **Desktop keys** - `⌥1`-`⌥0` switch, `⌥⇧1`-`⌥⇧0` move the focused window, `⌥←` `⌥→` step through desktops.
+The installer builds Makaron.app from the source in `app/` on your Mac, signs it with a local certificate, and starts it with a LaunchAgent. It uses the desktops that macOS already has in Mission Control. It needs only the Accessibility permission.
 
-### Productivity Tools
-- **Ghostty** - Fast, modern terminal emulator (configuration stays user-managed); `⌥↩` opens a window
-- **btop** - System resource monitor
-- **Upsun CLI** - Upsun command-line tool
+- **Menu bar item.** Shows the current desktop's name, or its number, and whether the desktop tiles. It can also show CPU, memory, and storage.
+- **Makaron panel.** Opens with `⌥Space` or a click on the menu bar item. See [The Makaron panel](#the-makaron-panel).
+- **Desktop names.** Press `⌘R` in the panel to name a desktop, for example "Development" or "Komunikacja". The name stays with the desktop when you reorder desktops in Mission Control.
+- **Tiling per desktop.** Press `⌥⇧T` to tile the current desktop as dwindle or accordion, like Hyprland and AeroSpace do.
+- **Move & Zoom.** Halves, thirds, and quarters for the focused window, like Moom, on desktops without tiling.
+- **⌘⇥ window switcher.** One row per window, from every desktop.
+- **Desktop keys.** `⌥1` to `⌥0` switch desktops. `⌥⇧1` to `⌥⇧0` move the focused window.
 
-### Development Tools (optional)
-- **Docker Desktop**, **DDEV**, **Composer**, **LazyDocker**, **LazyGit**, **Node.js**, **pipx**
+### Productivity tools
 
-### System Configuration
-- **macOS Settings** - Fast Dock animations, desktops kept in order, separate desktops per display
-- **Migration System** - Safe, incremental configuration updates
-- **User Config** - `~/.config/makaron/makaron.conf`
+- **Ghostty.** A fast terminal. Makaron does not manage its configuration. `⌥↩` opens a new window on the current desktop.
+- **btop.** A system resource monitor.
+- **Upsun CLI.** The Upsun command-line tool.
 
-## The Panel
+### Development tools (optional)
 
-Press `⌥Space` (or click the menu bar item). The panel opens in the middle of the screen without taking focus
-from your app, so Move & Zoom actions still act on your window. With an empty search, `↩` goes back to the window
-you used before, like a quick `⌘⇥`.
+Docker Desktop, DDEV, Composer, LazyDocker, LazyGit, Node.js, and pipx.
+
+### System settings
+
+- The Dock hides automatically and animates fast. Press `⌥Space` and choose **Show the Dock** to keep it visible.
+- Desktops keep their order, so `⌥1` always goes to the same desktop.
+- Each display has its own desktops.
+- Your settings live in `~/.config/makaron/makaron.conf`. Migrations update existing installs safely.
+
+## The Makaron panel
+
+Press `⌥Space`, or click the menu bar item. The panel opens in the middle of the screen. Your app keeps its focused window, so Move & Zoom actions from the panel act on that window. With an empty search, `↩` goes back to the window you used before, like a quick `⌘⇥`.
 
 | Keys | What happens |
 |---|---|
-| type | Search windows, apps, desktops, and actions; accents do not matter, letters in order match |
-| `↑` `↓`, `⌃N` `⌃P`, `⌃J` `⌃K` | Select |
+| Type | Search windows, apps, desktops, and actions. Accents do not matter, and letters in order match. |
+| `↑` `↓`, `⌃N` `⌃P`, `⌃J` `⌃K` | Select a row |
 | `↩` | Focus the window, or run the action |
 | `⌘↩` | Bring the selected window to this desktop |
-| `⌘1`-`⌘0` | Switch to a desktop |
-| `⌘⇧1`-`⌘⇧0` | Move the selected window to a desktop |
-| `⌘W` `⌘M` `⌘Q` | Close, minimize or restore the window, quit its app |
-| `⌘T` | Tile this desktop on or off |
-| `⌘R` | Name the desktop of the selected window (or this one); empty shows its number again |
-| `⌘N` | New desktop |
-| `⇥` | Windows, Settings, Keys |
-| `⌘,` / `?` | Settings / shortcuts |
-| `esc` | Clear the search, go back, close |
+| `⌘1` to `⌘0` | Switch to a desktop |
+| `⌘⇧1` to `⌘⇧0` | Move the selected window to a desktop |
+| `⌘W` | Close the window |
+| `⌘M` | Minimize the window, or restore it |
+| `⌘Q` | Quit the window's app |
+| `⌘T` | Turn tiling on or off for this desktop |
+| `⌘R` | Name the desktop of the selected window, or this desktop. An empty name shows the number again. |
+| `⌘N` | Add a desktop |
+| `⇥` | Switch between Windows, Settings, and Keys |
+| `⌘,` | Settings |
+| `?` | All shortcuts |
+| `esc` | Clear the search, go back, or close |
 
-**Settings** (`⌘,`) toggle the numbers in the menu bar, the ⌘⇥ options, the Dock, and tiling for this desktop.
-The Dock can be visible or hidden: tiling and Move & Zoom always use the space it leaves.
+**Settings** (`⌘,`) turn the numbers in the menu bar on or off, set the ⌘⇥ options, show or hide the Dock, turn tiling on for this desktop, and name each desktop. Tiling and Move & Zoom always use the space that the Dock leaves free.
 
-## Keyboard Shortcuts
+## Keyboard shortcuts
 
-`⌥⇧/` opens the full list in the panel. It is built from the same tables the app registers.
+`⌥⇧/` opens the full list in the panel. The app builds the list from the same tables that it registers.
 
 | Keys | What happens |
 |---|---|
-| `⌥Space` | Makaron panel |
-| `⌥1`-`⌥0` / `⌥⇧1`-`⌥⇧0` | Switch to desktop / move the window to desktop |
-| `⌥←` `⌥→`, `⌥`` ` | Previous / next desktop, back to the last one |
-| `⌥⇧T` | Tile this desktop on or off |
-| `⌥↩` | New terminal window |
-| `⌘⇥` | Window switcher, all desktops |
-| `⌃⌥` + arrows, letters | Move & Zoom (desktops without tiling), focus neighbors (tiled desktops) |
+| `⌥Space` | Open the Makaron panel |
+| `⌥1` to `⌥0` | Switch to desktop 1 to 10 |
+| `⌥⇧1` to `⌥⇧0` | Move the focused window to desktop 1 to 10 |
+| `⌥←` `⌥→` | Switch to the previous or next desktop |
+| ``⌥` `` | Go back to the last desktop |
+| `⌘⌥←` `⌘⌥→` | Move the focused window to the previous or next desktop |
+| `⌥⇧T` | Turn tiling on or off for this desktop |
+| `⌥↩` | Open a new terminal window |
+| `⌘⇥` | Switch windows across all desktops |
+| `⌃⌥` with an arrow or a letter | Move & Zoom on desktops without tiling. Focus the neighbor window on tiled desktops. |
 
-`⌥` is never bound to a, c, e, l, n, o, s, x, or z, which type Polish letters. macOS creates desktops in Mission
-Control or with `⌘N` in the panel; the Switch to Desktop shortcuts exist for desktops 1 to 10.
+Makaron never binds `⌥` with a, c, e, l, n, o, s, x, or z, because these keys type Polish letters. The Switch to Desktop shortcuts exist for desktops 1 to 10 only.
 
-## Updates
+## Update
 
 ```bash
 makaron-update
 ```
 
-Fetches the latest release (or `main` on the edge channel), runs pending migrations, rebuilds Makaron.app when its
-source changed, and restarts it. The menu bar item shows an arrow when an update is available.
+The command fetches the latest release, or `main` on the edge channel. It runs pending migrations, rebuilds Makaron.app when its source changed, and restarts it. The menu bar item shows an arrow when an update is available.
+
+Updating from a version with AeroSpace and SketchyBar runs a migration. The migration stops both apps, removes their Makaron configuration, and starts Makaron.app. Their Homebrew packages stay installed.
 
 ## Commands
 
-- **`makaron`** - Command line for the running app: `makaron desktop 3`, `makaron tile on`, `makaron frame left-half`, `makaron name-desktop 2 Development`, `makaron list`, `makaron keys`, `makaron help`
-- **`makaron-ui-full`** / **`makaron-ui-stop`** - Start or stop Makaron.app (stop gives the system ⌘⇥ back)
-- **`makaron-update`** - Update (`--stable` / `--edge` persist the channel)
-- **`makaron-version`** - Installed version and update channel
-- **`makaron-doctor`** - Health check with safe repairs (`--fix`, `--json`)
-- **`makaron-reinstall`** / **`makaron-uninstall`** - Reinstall from scratch / remove everything
-- **`makaron-migrate`** - Run pending migrations
-- **`makaron-select-packages`** - Choose optional packages again
-- **`makaron-macos-config-reload`** - Apply macOS settings again
+| Command | What it does |
+|---|---|
+| `makaron` | Controls the running app, for example `makaron desktop 3`, `makaron tile on`, `makaron frame left-half`, `makaron name-desktop 2 Development`, `makaron list`, and `makaron help` |
+| `makaron-ui-full` | Starts Makaron.app |
+| `makaron-ui-stop` | Stops Makaron.app and gives the system ⌘⇥ back |
+| `makaron-update` | Updates Makaron. `--stable` and `--edge` choose the channel. |
+| `makaron-version` | Prints the installed version and channel |
+| `makaron-doctor` | Checks the install. `--fix` repairs safe issues, and `--json` prints JSON. |
+| `makaron-reinstall` | Reinstalls from scratch |
+| `makaron-uninstall` | Removes Makaron |
+| `makaron-migrate` | Runs pending migrations |
+| `makaron-select-packages` | Chooses optional packages again |
+| `makaron-macos-config-reload` | Applies the macOS settings again |
 
 ## Troubleshooting
 
-- **Health check**: `makaron-doctor`, then `makaron-doctor --fix`
-- **Clicks and keys do nothing**: the Accessibility permission is missing or belongs to an older build. Reset it:
+Run `makaron-doctor` first, then `makaron-doctor --fix`.
+
+If clicks and keys do nothing, the Accessibility permission is missing or belongs to an older build. Reset it and start Makaron again:
 
 ```bash
 tccutil reset Accessibility io.github.grzegorzbartman.makaron
@@ -143,29 +162,36 @@ tccutil reset Accessibility io.github.grzegorzbartman.makaron
 makaron-ui-full
 ```
 
-- **The system ⌘⇥ stopped working after a crash**: `makaron restore`
-- **Commands are missing**: `source ~/.zshrc`, or add `$HOME/.local/share/makaron/bin` to `PATH`
-- **Tiling ignores a second display**: turn on **Desktop & Dock → Displays have separate Spaces** and log out
+If the system ⌘⇥ stops working after a crash, give it back:
+
+```bash
+makaron restore
+```
+
+If the commands are missing, run `source ~/.zshrc`. If they are still missing, add `$HOME/.local/share/makaron/bin` to `PATH`.
+
+If tiling ignores a second display, turn on **Desktop & Dock → Displays have separate Spaces** and log out.
 
 ## Files
 
-- `app/` - Makaron.app sources (Swift, built with `swiftc`), tests, build and signing scripts
-- `src/` - Small Swift helpers: Dock autohide, menu bar autohide
-- `install/` - Modular installation scripts
-- `migrations/` - Timestamped migrations for existing installs
-- `templates/makaron.conf.default` - Default user configuration
-- `bin/` - Commands
+| Path | Contents |
+|---|---|
+| `app/` | Makaron.app: Swift sources, tests, build, signing, and permission scripts |
+| `src/` | Swift helpers for Dock autohide and menu bar autohide |
+| `install/` | Installation scripts |
+| `migrations/` | Timestamped migrations for existing installs |
+| `templates/makaron.conf.default` | Default user configuration |
+| `bin/` | Commands |
 
-## User Configuration
+## User configuration
 
-`~/.config/makaron/makaron.conf` is created on install and regenerated from the template on update; your values
-win. Most settings live in the panel (`⌘,`).
+The installer creates `~/.config/makaron/makaron.conf`. Updates regenerate it from the template and keep your values. Most settings live in the panel under `⌘,`.
 
 ```bash
 CPU_ALERT_THRESHOLD=80       # CPU turns red above this usage (%)
 MEMORY_ALERT_THRESHOLD=80    # Memory turns red above this usage (%)
 STORAGE_ALERT_THRESHOLD=90   # Storage turns red above this usage (%)
-MAKARON_CHANNEL=stable       # Update channel: stable | edge
+MAKARON_CHANNEL=stable       # Update channel: stable or edge
 ```
 
 ## Uninstall
@@ -174,24 +200,26 @@ MAKARON_CHANNEL=stable       # Update channel: stable | edge
 makaron-uninstall
 ```
 
-Stops Makaron.app, gives the system ⌘⇥ back, restores macOS settings from the snapshot taken at install time, and
-removes Makaron. `--dry-run` shows the plan first.
+The command stops Makaron.app and gives the system ⌘⇥ back. It restores the macOS settings from the snapshot that the installer took, and it removes Makaron. Add `--dry-run` to see the plan first.
 
-## Releases and Update Channels
+## Releases and update channels
 
-Makaron ships as tagged releases (`vX.Y.Z`). `makaron-update` follows the **stable** channel by default.
+Makaron ships as tagged releases named `vX.Y.Z`. `makaron-update` follows the **stable** channel by default.
 
 ```bash
-makaron-update --edge     # follow latest main
-makaron-update --stable   # back to releases
+makaron-update --edge
 ```
+
+```bash
+makaron-update --stable
+```
+
+The first command follows the latest `main`. The second goes back to releases.
 
 ## Contributing
 
-Read [AGENTS.md](AGENTS.md) for the development rules, then open a pull request from a feature branch.
+Read [AGENTS.md](AGENTS.md) for the development rules. Then open a pull request from a feature branch.
 
 ## License
 
-Makaron is licensed under the MIT License - see [LICENSE](LICENSE). Makaron.app (`app/`) reuses window server
-declarations and the window focus record from [AltTab](https://github.com/lwouis/alt-tab-macos), so `app/` is
-licensed under the GPL-3.0 - see [app/LICENSE](app/LICENSE).
+Makaron is licensed under the MIT License. See [LICENSE](LICENSE). Makaron.app in `app/` reuses window server declarations and the window focus record from [AltTab](https://github.com/lwouis/alt-tab-macos), so `app/` is licensed under the GPL-3.0. See [app/LICENSE](app/LICENSE).

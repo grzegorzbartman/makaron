@@ -12,6 +12,14 @@ echo "Running migration: Replace AeroSpace and SketchyBar with Makaron.app"
 MAKARON_PATH="${MAKARON_PATH:-$HOME/.local/share/makaron}"
 CONF="$HOME/.config/makaron/makaron.conf"
 
+# Without a Makaron.app that can run here, keep AeroSpace and SketchyBar instead of leaving no UI at all.
+if [ "${MAKARON_SKIP_SYSTEM_CHECK:-0}" != 1 ] && { [ "$(sw_vers -productVersion | cut -d. -f1)" -lt 27 ] || [ "$(uname -m)" != arm64 ]; }; then
+    echo "  ⚠️  Makaron 1.0 needs macOS 27 or later on Apple Silicon; AeroSpace and SketchyBar keep running."
+    echo "     Stay on the last release that uses them:"
+    echo "     git -C \"$MAKARON_PATH\" reset --hard v0.17.0 && makaron-reinstall"
+    exit 1
+fi
+
 source "$MAKARON_PATH/bin/makaron-ui-helpers"
 stop_legacy_ui
 

@@ -187,12 +187,10 @@ if [ -f "$MAKARON_PATH/bin/makaron-migrate" ]; then
     bash "$MAKARON_PATH/bin/makaron-migrate"
 fi
 
-# Rebuild Makaron.app when app/ changed (also compiles the Swift helpers)
 if [ -f "$MAKARON_PATH/install/desktop/makaron-app.sh" ]; then
     source "$MAKARON_PATH/install/desktop/makaron-app.sh"
 fi
 
-# Restart Makaron.app in full mode; a stopped UI stays stopped.
 if [ -f "$MAKARON_PATH/bin/makaron-ui-helpers" ]; then
     source "$MAKARON_PATH/bin/makaron-ui-helpers"
     case "$UPDATE_UI_MODE" in

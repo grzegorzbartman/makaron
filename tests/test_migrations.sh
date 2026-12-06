@@ -37,7 +37,7 @@ echo 'echo "app installed" >> "$HOME/calls"' > "$FAKE/install/desktop/makaron-ap
 touch "$FAKE/bin/makaron-cpu-stats" "$FAKE/bin/makaron-help-window" "$HOME/.config/makaron/aerospace.user.toml.example"
 ln -s "$FAKE/configs/sketchybar" "$HOME/.config/sketchybar"
 printf 'AEROSPACE_GAP_SIZE=12\nSKETCHYBAR_HEIGHT=40\nMAKARON_LAYOUT_PROFILE=auto\nCPU_ALERT_THRESHOLD=70\nMAKARON_CHANNEL=edge\n' > "$HOME/.config/makaron/makaron.conf"
-MAKARON_PATH="$FAKE" bash "$SWITCH" >/dev/null && pass "switch migration runs" || fail "switch migration failed"
+MAKARON_PATH="$FAKE" MAKARON_SKIP_SYSTEM_CHECK=1 bash "$SWITCH" >/dev/null && pass "switch migration runs" || fail "switch migration failed"
 assert_contains "$HOME/calls" "legacy stopped" "AeroSpace and SketchyBar stopped"
 assert_contains "$HOME/calls" "app installed" "Makaron.app installed"
 [ ! -e "$HOME/.config/sketchybar" ] && [ ! -e "$HOME/.config/makaron/generated" ] && pass "SketchyBar link and generated config removed" || fail "links left behind"
@@ -46,7 +46,7 @@ assert_not_contains "$HOME/.config/makaron/makaron.conf" "AEROSPACE_" "AeroSpace
 assert_not_contains "$HOME/.config/makaron/makaron.conf" "SKETCHYBAR_" "SketchyBar variables dropped"
 assert_contains "$HOME/.config/makaron/makaron.conf" "CPU_ALERT_THRESHOLD=70" "user threshold kept"
 assert_contains "$HOME/.config/makaron/makaron.conf" "MAKARON_CHANNEL=edge" "user channel kept"
-MAKARON_PATH="$FAKE" bash "$SWITCH" >/dev/null && pass "switch migration idempotent" || fail "second run failed"
+MAKARON_PATH="$FAKE" MAKARON_SKIP_SYSTEM_CHECK=1 bash "$SWITCH" >/dev/null && pass "switch migration idempotent" || fail "second run failed"
 
 # Dock helper: compiles makaron-dock into MAKARON_PATH, second run is a no-op
 if command -v swiftc >/dev/null 2>&1; then

@@ -1,6 +1,5 @@
 #!/bin/bash
-# Makaron.app (app/): the top bar, tiling, and ⌘⇥ on native macOS Spaces, plus the small Swift helpers in src/.
-# Sourced by install/mandatory.sh, makaron-update, and the migration that replaced AeroSpace and SketchyBar.
+# Builds and installs Makaron.app from app/ and compiles the Swift helpers in src/.
 
 MAKARON_PATH="${MAKARON_PATH:-$HOME/.local/share/makaron}"
 MAKARON_APP="${MAKARON_APP:-$HOME/Applications/Makaron.app}"
@@ -8,7 +7,7 @@ MAKARON_APP_LABEL="io.github.grzegorzbartman.makaron"
 MAKARON_APP_PLIST="$HOME/Library/LaunchAgents/$MAKARON_APP_LABEL.plist"
 MAKARON_APP_BUILD_STATE="$HOME/.local/state/makaron/app-build"
 
-for _helper in dock menubar help_window; do
+for _helper in dock menubar; do
     _source="$MAKARON_PATH/src/$_helper.swift"
     _binary="$MAKARON_PATH/bin/makaron-${_helper//_/-}"
     [ -f "$_source" ] || continue
