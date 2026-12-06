@@ -77,7 +77,7 @@ start-at-login = false"
 # config load says false. Makaron's symlink becomes a stub with false; a user's own config is left alone.
 stop_legacy_ui() {
     local link="$HOME/.aerospace.toml" target
-    target=$(readlink "$link" 2>/dev/null)
+    target=$(readlink "$link" 2>/dev/null || true)
     if [ -d "/Applications/AeroSpace.app" ] || [ -L "$link" ]; then
         if [ ! -e "$link" ] || [[ "$target" == *makaron* ]]; then
             rm -f "$link"
