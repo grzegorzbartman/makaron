@@ -23,8 +23,7 @@ one keyboard panel for every window and action, the Ghostty terminal, and develo
 
 - Keyboard-driven workers who switch desktops, find windows, and tile them without the mouse.
 - People who want macOS desktops without an extra bar. Makaron adds one small menu bar item.
-- Terminal users. Ghostty comes with fzf, btop, and lazygit.
-- Developers. An optional group installs containers and language tooling.
+- People who want a small install. Makaron adds Homebrew, Ghostty, gum, and jq, and nothing else.
 
 ## Requirements
 
@@ -63,15 +62,13 @@ The installer builds Makaron.app from the source in `app/` on your Mac, signs it
 - **⌘⇥ window switcher.** One row per window, from every desktop.
 - **Desktop keys.** `⌥1` to `⌥0` switch desktops. `⌥⇧1` to `⌥⇧0` move the focused window.
 
-### Productivity tools
+### Tools
 
+- **Homebrew.** The installer adds it when it is missing.
 - **Ghostty.** A fast terminal. Makaron does not manage its configuration. `⌥↩` opens a new window on the current desktop.
-- **btop.** A system resource monitor.
-- **Upsun CLI.** The Upsun command-line tool.
+- **gum** and **jq.** Small command-line tools that the Makaron scripts use.
 
-### Development tools (optional)
-
-Docker Desktop, DDEV, Composer, LazyDocker, LazyGit, Node.js, and pipx.
+Makaron installs no other packages. Install the tools you want with Homebrew.
 
 ### System settings
 
@@ -132,6 +129,8 @@ makaron-update
 
 The command fetches the latest release, or `main` on the edge channel. It runs pending migrations, rebuilds Makaron.app when its source changed, and restarts it. The menu bar item shows an arrow when an update is available.
 
+Updating from a version that installed optional packages, fonts, or `brew autoupdate` changes nothing on your Mac. Makaron stops installing them, and they stay installed.
+
 Updating from a version with AeroSpace and SketchyBar runs a migration. The migration stops both apps, removes their Makaron configuration, and starts Makaron.app. Their Homebrew packages stay installed.
 
 ## Commands
@@ -147,7 +146,6 @@ Updating from a version with AeroSpace and SketchyBar runs a migration. The migr
 | `makaron-reinstall` | Reinstalls from scratch |
 | `makaron-uninstall` | Removes Makaron |
 | `makaron-migrate` | Runs pending migrations |
-| `makaron-select-packages` | Chooses optional packages again |
 | `makaron-macos-config-reload` | Applies the macOS settings again |
 
 ## Troubleshooting
