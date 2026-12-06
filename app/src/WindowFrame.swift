@@ -1,16 +1,17 @@
 import AppKit
 
 enum WindowFrame {
-    /// The screen without the menu bar and without makaron's bar, in window server coordinates (origin at the
-    /// top left of the main screen).
+    /// The screen without the menu bar, the notch strip, and makaron's bar, in window server coordinates (origin at
+    /// the top left of the main screen).
     static func workArea(of screen: NSScreen) -> CGRect {
-        var area = screen.visibleFrame
-        let barTop = screen.frame.minY + Config.barHeight
-        if area.minY < barTop {
-            area.size.height -= barTop - area.minY
-            area.origin.y = barTop
-        }
-        let mainHeight = NSScreen.screens[0].frame.height
+        workArea(visible: screen.visibleFrame, screen: screen.frame, mainHeight: NSScreen.screens[0].frame.height)
+    }
+
+    /// `visible` and `screen` in Cocoa coordinates (origin at the bottom left of the main screen).
+    static func workArea(visible: CGRect, screen: CGRect, mainHeight: CGFloat) -> CGRect {
+        var area = visible
+        let barBottom = screen.maxY - Config.barHeight
+        if area.maxY > barBottom { area.size.height -= area.maxY - barBottom }
         return CGRect(x: area.minX, y: mainHeight - area.maxY, width: area.width, height: area.height)
     }
 

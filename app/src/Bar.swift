@@ -29,8 +29,8 @@ final class Bar {
     init(screen: NSScreen, controller: Controller) {
         self.screen = screen
         self.controller = controller
-        let frame = NSRect(x: screen.frame.minX, y: screen.frame.minY, width: screen.frame.width, height: Config.barHeight)
-        panel = NSPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        let frame = NSRect(x: screen.frame.minX, y: screen.frame.maxY - Config.barHeight, width: screen.frame.width, height: Config.barHeight)
+        panel = BarPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.dockWindow)) + 1)
         panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
         panel.isOpaque = false
@@ -82,7 +82,7 @@ final class Bar {
             row.bottomAnchor.constraint(equalTo: content.bottomAnchor),
             line.leadingAnchor.constraint(equalTo: content.leadingAnchor),
             line.trailingAnchor.constraint(equalTo: content.trailingAnchor),
-            line.topAnchor.constraint(equalTo: content.topAnchor),
+            line.bottomAnchor.constraint(equalTo: content.bottomAnchor),
         ])
         panel.orderFrontRegardless()
         makeSticky(panel.windowNumber)
@@ -158,6 +158,11 @@ final class Bar {
     }
 }
 
+// AppKit moves a window out of the menu bar strip, which on a notched screen is never empty.
+final class BarPanel: NSPanel {
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
+}
+
 final class IconView: NSView {
     var image: NSImage { didSet { needsDisplay = true } }
     private let label: () -> String
@@ -191,7 +196,7 @@ final class IconView: NSView {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override func mouseEntered(with event: NSEvent) {
         hovering = true
-        HoverLabel.show(label(), above: self)
+        HoverLabel.show(label(), below: self)
     }
 
     // A view rebuilt under a resting pointer gets no mouseEntered, and AppKit may deliver a neighbor's
@@ -301,7 +306,7 @@ final class SpaceView: NSView {
     }
 }
 
-/// Names the hovered icon above the bar, the way the Dock names its icons.
+/// Names the hovered icon below the bar, the way the Dock names its icons.
 enum HoverLabel {
     private(set) static weak var owner: NSView?
     private static let text: NSTextField = {
@@ -333,14 +338,15 @@ enum HoverLabel {
         return panel
     }()
 
-    static func show(_ string: String, above view: NSView) {
+    static func show(_ string: String, below view: NSView) {
         guard let window = view.window, let screen = window.screen else { return }
         owner = view
         text.stringValue = string
         let anchor = window.convertToScreen(view.convert(view.bounds, to: nil))
         let width = text.intrinsicContentSize.width + 2 * Config.hoverLabelPadding
         let x = min(max(anchor.midX - width / 2, screen.frame.minX), screen.frame.maxX - width)
-        panel.setFrame(NSRect(x: x, y: window.frame.maxY + Config.hoverLabelGap, width: width, height: Config.hoverLabelHeight),
+        panel.setFrame(NSRect(x: x, y: window.frame.minY - Config.hoverLabelGap - Config.hoverLabelHeight, width: width,
+                              height: Config.hoverLabelHeight),
                        display: true)
         panel.orderFrontRegardless()
     }

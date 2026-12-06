@@ -74,6 +74,20 @@ expect(WindowFrame.frame(CGRect(x: 0, y: 0, width: 1, height: 1), in: area, gap:
 let left = WindowFrame.frame(CGRect(x: 0, y: 0, width: 0.5, height: 1), in: area, gap: 6)
 let right = WindowFrame.frame(CGRect(x: 0.5, y: 0, width: 0.5, height: 1), in: area, gap: 6)
 expect(right.minX - left.maxX == 6, "two halves leave one gap between them")
+
+let external = CGRect(x: 0, y: 0, width: 1920, height: 1080)
+expect(WindowFrame.workArea(visible: external, screen: external, mainHeight: 1080) == CGRect(x: 0, y: Config.barHeight, width: 1920, height: 1080 - Config.barHeight),
+       "with the menu bar hidden, the work area starts below the bar at the top")
+let notched = CGRect(x: 0, y: 0, width: 1710, height: 1112)
+let belowNotch = CGRect(x: 0, y: 0, width: 1710, height: 1112 - 39)
+expect(WindowFrame.workArea(visible: belowNotch, screen: notched, mainHeight: 1112).minY == Config.barHeight,
+       "a notch strip shorter than the bar still leaves the area below the bar")
+let tallMenuBar = CGRect(x: 0, y: 0, width: 1710, height: 1112 - 50)
+expect(WindowFrame.workArea(visible: tallMenuBar, screen: notched, mainHeight: 1112).minY == 50,
+       "a menu bar taller than the bar keeps the area below the menu bar")
+let secondScreen = CGRect(x: 1710, y: 100, width: 1920, height: 1080)
+expect(WindowFrame.workArea(visible: secondScreen, screen: secondScreen, mainHeight: 1112).minY == 1112 - 1180 + Config.barHeight,
+       "a second screen converts to window server coordinates of the main screen")
 expect(left.minX == 6 && right.maxX == 994, "halves keep the gap at the screen edges")
 let moomFrames = Config.frameActions.map(\.frame)
 expect(moomFrames.allSatisfy { $0.width > 0 && $0.height > 0 && $0.maxX <= 1.0001 && $0.maxY <= 1.0001 },

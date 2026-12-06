@@ -228,7 +228,7 @@ final class Controller {
     private func showAppMenu(pid: pid_t?, url: URL?, header: [NSMenuItem], from view: NSView) {
         menuRequest += 1
         let request = menuRequest
-        guard let clickPoint = menuLocation(above: view) else { return }
+        guard let clickPoint = menuLocation(below: view) else { return }
         let show = { [unowned self] (entries: [DockMenuEntry]) in
             guard request == menuRequest, !bars.isEmpty else { return }
             let dockItems = pid.map { dockMenuItems(entries, path: [], pid: $0) } ?? []
@@ -450,7 +450,7 @@ final class Controller {
     }
 
     private func popUp(_ menu: NSMenu, from view: NSView) {
-        guard let point = menuLocation(above: view) else { return }
+        guard let point = menuLocation(below: view) else { return }
         popUp(menu, at: point)
     }
 
@@ -459,8 +459,8 @@ final class Controller {
         menu.popUp(positioning: nil, at: location, in: nil)
     }
 
-    private func menuLocation(above view: NSView) -> NSPoint? {
-        view.window?.convertPoint(toScreen: view.convert(NSPoint(x: 0, y: view.bounds.maxY + Config.menuOffset), to: nil))
+    private func menuLocation(below view: NSView) -> NSPoint? {
+        view.window?.convertPoint(toScreen: view.convert(NSPoint(x: 0, y: view.bounds.minY - Config.menuOffset), to: nil))
     }
 
     private func frameIcon(_ frame: CGRect) -> NSImage {
