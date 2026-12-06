@@ -15,6 +15,7 @@ final class Menu: NSObject, NSMenuDelegate {
     private let controller: Controller
     private var status = Status.checking
     private var checking = false
+    private var switcherItems: [(NSMenuItem, SwitcherSetting)] = []
 
     init(controller: Controller) {
         self.controller = controller
@@ -29,6 +30,12 @@ final class Menu: NSObject, NSMenuDelegate {
         menu.addItem(.separator())
         menu.addItem(toggleItem)
         menu.addItem(permissionItem)
+        menu.addItem(.separator())
+        for setting in SwitcherSetting.allCases {
+            let item = ClosureItem(setting.title) { setting.isOn.toggle() }
+            switcherItems.append((item, setting))
+            menu.addItem(item)
+        }
         menu.addItem(.separator())
         menu.addItem(ClosureItem("Quit Makaron") { controller.quit() })
         statusItem.menu = menu
@@ -59,6 +66,7 @@ final class Menu: NSObject, NSMenuDelegate {
         updateItem.isEnabled = hasUpdate
         toggleItem.title = controller.isEnabled ? "Disable Makaron" : "Enable Makaron"
         permissionItem.isHidden = AXIsProcessTrusted()
+        for (item, setting) in switcherItems { item.state = setting.isOn ? .on : .off }
     }
 
     private func check() {

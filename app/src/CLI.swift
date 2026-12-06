@@ -4,7 +4,8 @@ enum CLI {
     static let usage = """
     usage: makaron <command>
 
-      list                         Spaces, windows with frames, tiled desktops
+      list                         Spaces, windows with frames, tiled desktops, the ⌘⇥ list
+      restore                      turn the system ⌘⇥ back on after a crash
       desktop <n>                  switch to desktop n
       desktop next | previous      switch to the next or previous desktop
       desktop back                 switch to the desktop you came from
@@ -18,7 +19,7 @@ enum CLI {
       tile status                  write the current desktop's layout to ~/Library/Logs/Makaron.log
       help                         this text
 
-    Commands other than list and help go to the running app, which acts on the focused window.
+    Commands other than list, restore, and help go to the running app, which acts on the focused window.
     Exit status 0 means that the command was sent. ~/Library/Logs/Makaron.log shows what the app did.
     """
 

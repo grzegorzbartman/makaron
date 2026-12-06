@@ -28,6 +28,7 @@ final class Controller {
     private var sticky = Apps.loadList(Config.stickyFile) ?? []
     private var displays: [Display] = []
     private let tiler = Tiler()
+    private let switcher = Switcher()
     private var bindings: [(KeyCombo, Command)] = []
     private var takenKeys: [KeyCombo] = []
     private var lastDesktop: Int?
@@ -87,13 +88,17 @@ final class Controller {
             guard bindings.indices.contains(index) else { return }
             run(bindings[index].1)
         }
+        if isEnabled { switcher.start() }
         placeBars()
     }
 
     func setEnabled(_ enabled: Bool) {
         isEnabled = enabled
         UserDefaults.standard.set(!enabled, forKey: "disabled")
-        if !enabled { tiler.stop() }
+        if enabled { switcher.start() } else {
+            tiler.stop()
+            switcher.stop()
+        }
         placeBars()
     }
 

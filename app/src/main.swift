@@ -41,6 +41,10 @@ func printList() {
     print("running without windows: " + launchers.running.map { Apps.name($0.url) }.joined(separator: " "))
     print("badges: \(Apps.badges())")
     print("stats: " + Stats.read().map(\.text).joined(separator: "  "))
+    let switcherStart = Date()
+    let switcherWindows = SwitcherWindows.list()
+    print("⌘⇥: \(switcherWindows.count) windows in \(Int(Date().timeIntervalSince(switcherStart) * 1000)) ms: "
+          + switcherWindows.map { "[\($0.appName)] \($0.title)" }.joined(separator: ", "))
     print("AX trusted: \(AXIsProcessTrusted()), Spaces read in \(readTime) ms")
 }
 
@@ -61,11 +65,24 @@ case nil:
 case "list", "--list":
     printList()
     exit(0)
+case "restore", "--restore":
+    setSystemCommandTab(enabled: true)
+    print("system ⌘⇥ enabled")
+    exit(0)
 case "help", "-h", "--help":
     print(CLI.usage)
     exit(0)
 default:
     exit(CLI.send(arguments))
+}
+
+// The switcher turns the system ⌘⇥ off, and that outlives the process.
+atexit { setSystemCommandTab(enabled: true) }
+for sig in [SIGTERM, SIGINT, SIGHUP] {
+    signal(sig) { _ in
+        setSystemCommandTab(enabled: true)
+        exit(0)
+    }
 }
 
 let app = NSApplication.shared
