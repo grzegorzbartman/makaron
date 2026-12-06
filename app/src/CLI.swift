@@ -1,0 +1,80 @@
+import AppKit
+
+enum CLI {
+    static let usage = """
+    usage: makaron <command>
+
+      list                         Spaces, windows with frames, tiled desktops
+      desktop <n>                  switch to desktop n
+      desktop next | previous      switch to the next or previous desktop
+      desktop back                 switch to the desktop you came from
+      desktop new                  add a desktop through Mission Control and switch to it
+      move-to-desktop <n>          move the focused window to desktop n
+      move-to-desktop next | previous
+      frame <name>                 Move & Zoom the focused window, for example: frame left-half
+      tile on | off | toggle       tiling for the current desktop
+      tile focus|swap left|right|up|down
+      tile dwindle | accordion | float | float-all | zoom | grow | shrink | balance
+      tile status                  write the current desktop's layout to ~/Library/Logs/Makaron.log
+      help                         this text
+
+    Commands other than list and help go to the running app, which acts on the focused window.
+    Exit status 0 means that the command was sent. ~/Library/Logs/Makaron.log shows what the app did.
+    """
+
+    static var frameNames: [String] {
+        Config.frameActions.map { $0.name.lowercased().replacingOccurrences(of: " ", with: "-") }
+    }
+
+    static func send(_ arguments: [String]) -> Int32 {
+        guard Command(arguments: arguments) != nil else {
+            FileHandle.standardError.write(Data((usage + "\n").utf8))
+            return 2
+        }
+        let running = NSRunningApplication.runningApplications(withBundleIdentifier: Config.bundleID)
+        guard !running.isEmpty else {
+            FileHandle.standardError.write(Data("makaron is not running\n".utf8))
+            return 1
+        }
+        DistributedNotificationCenter.default().postNotificationName(Config.commandNotification, object: nil,
+                                                                     userInfo: ["arguments": arguments], deliverImmediately: true)
+        return 0
+    }
+}
+
+extension Command {
+    init?(arguments words: [String]) {
+        let second = words.count > 1 ? words[1] : ""
+        let third = words.count > 2 ? words[2] : ""
+        let command: Command?
+        let length: Int
+        switch (words.first ?? "", second) {
+        case ("desktop", "next"): (command, length) = (.adjacentDesktop(1), 2)
+        case ("desktop", "previous"): (command, length) = (.adjacentDesktop(-1), 2)
+        case ("desktop", "back"): (command, length) = (.lastDesktop, 2)
+        case ("desktop", "new"): (command, length) = (.newDesktop, 2)
+        case ("desktop", _): (command, length) = (Int(second).map(Command.desktop), 2)
+        case ("move-to-desktop", "next"): (command, length) = (.moveToAdjacentDesktop(1), 2)
+        case ("move-to-desktop", "previous"): (command, length) = (.moveToAdjacentDesktop(-1), 2)
+        case ("move-to-desktop", _): (command, length) = (Int(second).map(Command.moveToDesktop), 2)
+        case ("frame", _): (command, length) = (CLI.frameNames.firstIndex(of: second).map { .frame(Config.frameActions[$0]) }, 2)
+        case ("tile", "on"): (command, length) = (.tiling(.on), 2)
+        case ("tile", "off"): (command, length) = (.tiling(.off), 2)
+        case ("tile", "toggle"): (command, length) = (.tiling(.toggle), 2)
+        case ("tile", "focus"): (command, length) = (Direction(rawValue: third).map { .tile(.focus($0)) }, 3)
+        case ("tile", "swap"): (command, length) = (Direction(rawValue: third).map { .tile(.swap($0)) }, 3)
+        case ("tile", "dwindle"): (command, length) = (.tile(.layout(.dwindle)), 2)
+        case ("tile", "accordion"): (command, length) = (.tile(.layout(.accordion)), 2)
+        case ("tile", "float"): (command, length) = (.tile(.toggleFloat), 2)
+        case ("tile", "float-all"): (command, length) = (.tile(.toggleFloatAll), 2)
+        case ("tile", "zoom"): (command, length) = (.tile(.zoom), 2)
+        case ("tile", "grow"): (command, length) = (.tile(.resize(Config.resizeStep)), 2)
+        case ("tile", "shrink"): (command, length) = (.tile(.resize(-Config.resizeStep)), 2)
+        case ("tile", "balance"): (command, length) = (.tile(.balance), 2)
+        case ("tile", "status"): (command, length) = (.tile(.status), 2)
+        default: (command, length) = (nil, 0)
+        }
+        guard let command, words.count == length else { return nil }
+        self = command
+    }
+}

@@ -65,3 +65,23 @@ jobs:
 
       - name: Tests
         run: tests/run.sh
+
+  app:
+    # Makaron.app uses macOS 27 APIs, and macos-latest still ships the macOS 26 SDK.
+    runs-on: xcode-27
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Permissions guard
+        run: app/check-permissions.sh
+
+      - name: Build (ad-hoc signed, warnings are errors)
+        run: SWIFT_FLAGS=-warnings-as-errors app/build.sh
+
+      - name: Tests
+        run: app/test.sh
+
+      - name: Smoke test
+        run: app/build/Makaron.app/Contents/MacOS/Makaron list
