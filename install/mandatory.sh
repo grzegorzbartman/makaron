@@ -16,9 +16,8 @@ install_formula "gum" "gum" "gum"
 install_formula "jq" "jq" "jq"
 
 # Core desktop components
-source "$MAKARON_PATH/install/desktop/aerospace.sh"
+source "$MAKARON_PATH/install/desktop/makaron-app.sh"
 source "$MAKARON_PATH/install/desktop/fonts.sh"
-source "$MAKARON_PATH/install/desktop/sketchybar.sh"
 
 # Terminal
 source "$MAKARON_PATH/install/terminal/ghostty.sh"

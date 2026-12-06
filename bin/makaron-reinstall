@@ -26,11 +26,10 @@ fi
 echo ""
 echo "🗑️  Removing existing installation..."
 
-# Stop any running services first
-if command -v sketchybar &> /dev/null; then
-    echo "Stopping SketchyBar..."
-    brew services stop sketchybar 2>/dev/null || true
-fi
+# Stop Makaron.app first; SIGTERM gives the system ⌘⇥ back
+launchctl bootout "gui/$(id -u)/io.github.grzegorzbartman.makaron" 2>/dev/null || true
+pkill -x Makaron 2>/dev/null || true
+rm -f "$HOME/.local/state/makaron/app-build"
 
 # Remove the entire makaron directory
 if [ -d "$MAKARON_PATH" ]; then
@@ -40,8 +39,8 @@ fi
 
 # Remove Makaron-managed symlinks
 echo "Removing symlinks..."
-rm -f "$HOME/.aerospace.toml"
-rm -f "$HOME/.config/sketchybar"
+[ -L "$HOME/.aerospace.toml" ] && rm -f "$HOME/.aerospace.toml"
+[ -L "$HOME/.config/sketchybar" ] && rm -f "$HOME/.config/sketchybar"
 if [ -L "$HOME/.config/ghostty" ] && [ "$(readlink "$HOME/.config/ghostty")" = "$MAKARON_PATH/configs/ghostty" ]; then
     rm -f "$HOME/.config/ghostty"
 fi
@@ -71,7 +70,7 @@ echo "✅ Makaron reinstalled successfully!"
 echo ""
 echo "Available commands:"
 echo "  makaron-update                      - Update the configuration"
-echo "  makaron-reload-aerospace-sketchybar - Reload all configurations"
+echo "  makaron-ui-full                     - Start Makaron.app (⌥Space opens the panel)"
 echo "  makaron-migrate                    - Run pending migrations"
 echo ""
 echo "Note: You may need to restart your terminal or run 'source ~/.zshrc' to use the new commands."

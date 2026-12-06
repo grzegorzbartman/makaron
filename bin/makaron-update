@@ -6,15 +6,11 @@ export MAKARON_PATH="$HOME/.local/share/makaron"
 MAKARON_CONF="$HOME/.config/makaron/makaron.conf"
 SKIP_CONFIRM=false
 SET_CHANNEL=""
-SET_PROFILE=""
 for arg in "$@"; do
     case "$arg" in
         -y|--yes) SKIP_CONFIRM=true ;;
         --stable) SET_CHANNEL=stable ;;
         --edge) SET_CHANNEL=edge ;;
-        --laptop) SET_PROFILE=laptop ;;
-        --desktop) SET_PROFILE=desktop ;;
-        --auto-layout) SET_PROFILE=auto ;;
     esac
 done
 
@@ -33,12 +29,6 @@ set_conf_value() {
 if [ -n "$SET_CHANNEL" ]; then
     set_conf_value MAKARON_CHANNEL "$SET_CHANNEL"
     echo "Update channel set to: $SET_CHANNEL"
-fi
-
-# Layout profile (auto | desktop | laptop); same as `makaron-layout <profile>`
-if [ -n "$SET_PROFILE" ]; then
-    set_conf_value MAKARON_LAYOUT_PROFILE "$SET_PROFILE"
-    echo "Layout profile set to: $SET_PROFILE"
 fi
 
 CHANNEL=stable
@@ -197,29 +187,25 @@ if [ -f "$MAKARON_PATH/bin/makaron-migrate" ]; then
     bash "$MAKARON_PATH/bin/makaron-migrate"
 fi
 
-# Re-merge the AeroSpace config (base may have changed)
-if [ -f "$MAKARON_PATH/bin/makaron-aerospace-generate" ]; then
-    bash "$MAKARON_PATH/bin/makaron-aerospace-generate"
+# Rebuild Makaron.app when app/ changed (also compiles the Swift helpers)
+if [ -f "$MAKARON_PATH/install/desktop/makaron-app.sh" ]; then
+    source "$MAKARON_PATH/install/desktop/makaron-app.sh"
 fi
 
-# Reload configurations based on current UI mode. If the user explicitly
-# stopped Makaron UI, keep it stopped during update.
+# Restart Makaron.app in full mode; a stopped UI stays stopped.
 if [ -f "$MAKARON_PATH/bin/makaron-ui-helpers" ]; then
     source "$MAKARON_PATH/bin/makaron-ui-helpers"
-    current_ui_mode="$UPDATE_UI_MODE"
-
-    case "$current_ui_mode" in
+    case "$UPDATE_UI_MODE" in
         full)
-            echo "Reloading configurations for UI mode: $current_ui_mode..."
-            reload_current_ui
+            echo "Reloading Makaron UI..."
+            stop_legacy_ui
+            start_makaron_app
             ;;
         stop)
-            echo "UI mode is 'stop', ensuring Makaron UI remains stopped..."
-            stop_aerospace || true
-            stop_sketchybar || true
+            echo "UI mode is 'stop', Makaron UI stays stopped."
             ;;
         *)
-            echo "Unknown UI mode '$current_ui_mode', skipping UI reload."
+            echo "Unknown UI mode '$UPDATE_UI_MODE', skipping UI reload."
             ;;
     esac
 fi

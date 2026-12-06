@@ -1,0 +1,9 @@
+#!/bin/bash
+# The Makaron.app command line: desktops, tiling, Move & Zoom, keys. `makaron help` lists the commands.
+APP_BIN="${MAKARON_APP_BIN:-$HOME/Applications/Makaron.app/Contents/MacOS/Makaron}"
+if [ ! -x "$APP_BIN" ]; then
+    echo "Makaron.app is not installed. Run makaron-doctor --fix or makaron-reinstall." >&2
+    exit 1
+fi
+[ $# -eq 0 ] && set -- help
+exec "$APP_BIN" "$@"

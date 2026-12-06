@@ -1,5 +1,5 @@
 #!/bin/bash
-# Tests for the Spaces model, the bar layout, the frames and the tiling tree. Builds every source except main.swift.
+# Tests for the Spaces model, the frames, the tiling tree, the CLI, and the shortcuts. Builds every source except main.swift.
 set -euo pipefail
 cd "$(dirname "$0")"
 

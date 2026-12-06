@@ -44,7 +44,7 @@ print_manifest() {
     echo "===================="
     echo ""
     echo "Will remove:"
-    echo "  - AeroSpace + SketchyBar UI state (Dock/menu bar restored)"
+    echo "  - Makaron.app, its LaunchAgent, and the system ⌘⇥ it took over (given back)"
     [ -f "$SWIPE_PLIST" ] && echo "  - aerospace-swipe LaunchAgent and its files"
     [ -L "$HOME/.aerospace.toml" ] && echo "  - ~/.aerospace.toml symlink"
     [ -L "$HOME/.config/sketchybar" ] && echo "  - ~/.config/sketchybar symlink"
@@ -71,12 +71,12 @@ stop_ui() {
     if [ -f "$MAKARON_PATH/bin/makaron-ui-helpers" ]; then
         # shellcheck source=/dev/null
         source "$MAKARON_PATH/bin/makaron-ui-helpers"
-        stop_aerospace 2>/dev/null || true
-        stop_sketchybar 2>/dev/null || true
+        stop_makaron_app 2>/dev/null || true
+        stop_legacy_ui 2>/dev/null || true
         restore_macos_defaults 2>/dev/null || true
     fi
-    command -v brew >/dev/null 2>&1 && brew services stop sketchybar >/dev/null 2>&1
-    osascript -e 'tell application "AeroSpace" to quit' >/dev/null 2>&1 || true
+    rm -rf "$HOME/Applications/Makaron.app"
+    rm -f "$HOME/Library/LaunchAgents/io.github.grzegorzbartman.makaron.plist"
 }
 
 remove_swipe() {
@@ -97,6 +97,7 @@ remove_symlinks() {
             *) echo "  Keeping $link (not managed by Makaron)" ;;
         esac
     done
+    grep -q '^# Makaron.app replaced AeroSpace' "$HOME/.aerospace.toml" 2>/dev/null && rm -f "$HOME/.aerospace.toml"
     local backup
     backup=$(ls -1dt "$HOME/.config/sketchybar.backup."* 2>/dev/null | head -1)
     if [ -n "$backup" ] && [ ! -e "$HOME/.config/sketchybar" ]; then

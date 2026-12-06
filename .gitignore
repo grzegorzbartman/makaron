@@ -13,16 +13,8 @@ tmp
 .playwright-mcp/
 
 # Compiled binaries (built from src/)
-bin/makaron-memory-stats
-bin/makaron-cpu-stats
-bin/makaron-has-notch
-bin/makaron-screen-info
-bin/makaron-storage-stats
-bin/makaron-help-window
-bin/makaron-audio-out
 bin/makaron-menubar
 bin/makaron-dock
-bin/makaron-bar
 
 # OpenCode planning directory
 .opencode/

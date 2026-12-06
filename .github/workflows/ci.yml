@@ -57,11 +57,7 @@ jobs:
           exit "$rc"
 
       - name: Smoke-run headless helpers
-        run: |
-          bin/makaron-cpu-stats | grep -qE '^[0-9]+$'
-          bin/makaron-memory-stats | grep -qE 'GB'
-          bin/makaron-storage-stats | grep -qE '^[0-9.]+/[0-9.]+ (TB|GB)$'
-          bin/makaron-audio-out | grep -qE '^(bluetooth|other) ([0-9]+|-)$'
+        run: bin/makaron-dock status | grep -qE '^autohide=[01] reserve=[0-9]+$'
 
       - name: Tests
         run: tests/run.sh

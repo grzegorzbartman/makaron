@@ -48,7 +48,7 @@ MAKARON_DEFAULTS_KEYS=(
     "com.apple.dock|springboard-hide-duration|"
     "com.apple.dock|springboard-page-duration|"
     "com.apple.dock|mru-spaces|"
-    "com.apple.dock|expose-group-apps|"
+    "com.apple.spaces|spans-displays|"
     "NSGlobalDomain|_HIHideMenuBar|"
     "com.apple.universalaccess|reduceTransparency|"
     "NSGlobalDomain|NSDocumentSaveNewDocumentsToCloud|"
