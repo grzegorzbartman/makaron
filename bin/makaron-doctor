@@ -225,7 +225,7 @@ check_makaron_app() {
     fi
 
     local log="$HOME/Library/Logs/Makaron.log"
-    if grep -q 'no Accessibility permission\|waiting for Accessibility' <(tail -n 20 "$log" 2>/dev/null); then
+    if grep -E 'no Accessibility permission|switcher ready' "$log" 2>/dev/null | tail -n 1 | grep -q 'no Accessibility'; then
         add_result "warn" "accessibility" "grant Makaron in Privacy & Security > Device Control and Data Access"
     fi
 }

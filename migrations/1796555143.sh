@@ -39,6 +39,7 @@ done
 if [ -f "$CONF" ]; then
     sed -i '' -E '/^(AEROSPACE_|SKETCHYBAR_|MAKARON_LAYOUT_PROFILE=|FLOAT_ALL_LAYOUT=|BATTERY_LOW_THRESHOLD=)/d' "$CONF"
     echo "  ✓ Dropped AeroSpace and SketchyBar settings from makaron.conf"
+    [ -f "$MAKARON_PATH/install/makaron-conf.sh" ] && source "$MAKARON_PATH/install/makaron-conf.sh"
 fi
 
 source "$MAKARON_PATH/install/desktop/makaron-app.sh"
